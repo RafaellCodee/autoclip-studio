@@ -1646,9 +1646,10 @@ function activateTab(selectedTab, { focus = false } = {}) {
 
   for (const panel of tabPanels) {
     if (panel.id === targetId) {
+      panel.hidden = false;
       panel.removeAttribute('hidden');
     } else {
-      panel.hidden = 'until-found';
+      panel.hidden = true;
     }
   }
 
@@ -1687,21 +1688,7 @@ tabPanels.forEach((panel) => {
   });
 });
 
-// Scroll fade affordance fallback when scroll-driven animations are unsupported
-if (tablist && !CSS.supports('animation-timeline', 'scroll()') && tabButtons.length > 1) {
-  const firstTab = tabButtons[0];
-  const lastTab = tabButtons[tabButtons.length - 1];
-  const fadeObserver = new IntersectionObserver(
-    (entries) => {
-      for (const { target, intersectionRatio } of entries) {
-        tablist.classList.toggle(target === firstTab ? 'more-start' : 'more-end', intersectionRatio < 1);
-      }
-    },
-    { root: tablist, threshold: 1, rootMargin: '1px' }
-  );
-  fadeObserver.observe(firstTab);
-  fadeObserver.observe(lastTab);
-}
+// Tab panels use standard `hidden` (display: none) so inactive panels never block pointer events.
 
 // Wire Source Switcher
 document.querySelectorAll('#sourceSwitcher .seg-btn').forEach((btn) => {
