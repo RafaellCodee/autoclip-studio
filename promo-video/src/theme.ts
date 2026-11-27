@@ -56,14 +56,14 @@ export const VIDEO_WIDTH = 1920;
 export const VIDEO_HEIGHT = 1080;
 
 export const SCENES = {
-  hook: { from: 0, duration: 330 },        // 0:00 - 0:11 (11s)
-  solution: { from: 330, duration: 300 },  // 0:11 - 0:21 (10s)
-  source: { from: 630, duration: 450 },    // 0:21 - 0:36 (15s)
-  layouts: { from: 1080, duration: 450 },  // 0:36 - 0:51 (15s)
-  subsAi: { from: 1530, duration: 450 },   // 0:51 - 1:06 (15s)
-  setup: { from: 1980, duration: 540 },    // 1:06 - 1:24 (18s)
-  workflow: { from: 2520, duration: 240 }, // 1:24 - 1:32 (8s)
-  cta: { from: 2760, duration: 240 },      // 1:32 - 1:40 (8s)
+  hook: { from: 0, duration: 345 },        // 0:00 - 0:11.5 (11.5s)
+  solution: { from: 345, duration: 345 },  // 0:11.5 - 0:23 (11.5s)
+  source: { from: 690, duration: 465 },    // 0:23 - 0:38.5 (15.5s)
+  layouts: { from: 1155, duration: 480 },  // 0:38.5 - 0:54.5 (16.0s)
+  subsAi: { from: 1635, duration: 495 },   // 0:54.5 - 1:11 (16.5s)
+  setup: { from: 2130, duration: 540 },    // 1:11 - 1:29 (18.0s)
+  workflow: { from: 2670, duration: 240 }, // 1:29 - 1:37 (8.0s)
+  cta: { from: 2910, duration: 270 },      // 1:37 - 1:46 (9.0s)
 } as const;
 
-export const TOTAL_FRAMES = 3000; // 100 seconds = 1:40 @ 30fps
+export const TOTAL_FRAMES = 3180; // 106 seconds = 1:46 @ 30fps

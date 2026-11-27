@@ -3,7 +3,7 @@ import path from 'path';
 
 // Generate a clean, upbeat 100-second 120-BPM synth-pop / neobrutalist promo BGM (.wav)
 const SAMPLE_RATE = 44100;
-const DURATION_SEC = 100;
+const DURATION_SEC = 106;
 const TOTAL_SAMPLES = SAMPLE_RATE * DURATION_SEC;
 const BPM = 120;
 const BEAT_SEC = 60 / BPM; // 0.5s per beat

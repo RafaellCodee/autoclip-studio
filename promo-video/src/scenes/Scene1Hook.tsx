@@ -31,7 +31,7 @@ export const Scene1Hook: React.FC = () => {
     extrapolateRight: 'clamp',
   });
 
-  const exitFlash = interpolate(frame, [308, 324, 330], [0, 1, 1], {
+  const exitFlash = interpolate(frame, [323, 339, 345], [0, 1, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });

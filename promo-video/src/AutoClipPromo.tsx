@@ -17,38 +17,47 @@ export const AutoClipPromo: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
       <style>{FONT_FACE_CSS}</style>
-      <Audio src={staticFile('bgm-promo.wav')} volume={0.35} />
+      {/* Ducked upbeat BGM so Indonesian neural voiceover stays crystal clear */}
+      <Audio src={staticFile('bgm-promo.wav')} volume={0.14} />
 
       <Sequence from={SCENES.hook.from} durationInFrames={SCENES.hook.duration}>
         <Scene1Hook />
+        <Audio src={staticFile('vo/vo-1.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.solution.from} durationInFrames={SCENES.solution.duration}>
         <Scene2Solution />
+        <Audio src={staticFile('vo/vo-2.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.source.from} durationInFrames={SCENES.source.duration}>
         <Scene3SourceClip />
+        <Audio src={staticFile('vo/vo-3.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.layouts.from} durationInFrames={SCENES.layouts.duration}>
         <Scene4Layouts />
+        <Audio src={staticFile('vo/vo-4.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.subsAi.from} durationInFrames={SCENES.subsAi.duration}>
         <Scene5SubsBrandAI />
+        <Audio src={staticFile('vo/vo-5.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.setup.from} durationInFrames={SCENES.setup.duration}>
         <Scene6SetupGuide />
+        <Audio src={staticFile('vo/vo-6.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.workflow.from} durationInFrames={SCENES.workflow.duration}>
         <Scene7Workflow />
+        <Audio src={staticFile('vo/vo-7.mp3')} volume={1} />
       </Sequence>
 
       <Sequence from={SCENES.cta.from} durationInFrames={SCENES.cta.duration}>
         <Scene8CTA />
+        <Audio src={staticFile('vo/vo-8.mp3')} volume={1} />
       </Sequence>
 
       {/* Persistent Neobrutalist Top Progress Bar (matches AutoClip Studio signature feature!) */}

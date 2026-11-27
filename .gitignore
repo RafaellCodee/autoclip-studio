@@ -9,6 +9,7 @@ bgm/
 *.mkv
 *.webm
 *.wav
+*.mp3
 *.log
 .env
 .DS_Store
