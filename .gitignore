@@ -1,0 +1,14 @@
+node_modules/
+outputs/
+cache/
+tmp/
+uploads/
+bgm/
+*.zip
+*.mp4
+*.mkv
+*.webm
+*.log
+.env
+.DS_Store
+Thumbs.db

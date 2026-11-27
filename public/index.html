@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoClip — Studio Editor Video Otomatis</title>
+  <link rel="stylesheet" href="/styles.css?v=9">
+</head>
+<body>
+  <!-- TOP HEADER BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-logo">AUTOCLIP</span>
+        <span class="brand-pill">STUDIO</span>
+      </div>
+      <div class="topbar-tools">
+        <div class="storage-chip">
+          <span id="storageText" class="mono">CACHE 0.0 MB</span>
+          <button type="button" id="clearCacheBtn" class="btn-mini">Hapus Cache</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- KOLOM KIRI: TAB PER FITUR -->
+    <section class="inspector-col">
+      <div class="tabs-shell">
+        <div class="nav-tabs" id="featureTablist" role="tablist" focusgroup="tablist nomemory" aria-label="Fitur Editor AutoClip">
+          <button type="button" role="tab" id="tab-btn-clip" class="tab-btn" data-tab="clip" aria-selected="true" focusgroupstart>
+            <span class="tab-num">01</span>
+            <span>Sumber &amp; Klip</span>
+          </button>
+          <button type="button" role="tab" id="tab-btn-layout" class="tab-btn" data-tab="layout" aria-selected="false" tabindex="-1">
+            <span class="tab-num">02</span>
+            <span>Layout &amp; Video</span>
+          </button>
+          <button type="button" role="tab" id="tab-btn-subtitle" class="tab-btn" data-tab="subtitle" aria-selected="false" tabindex="-1">
+            <span class="tab-num">03</span>
+            <span>Subtitle</span>
+          </button>
+          <button type="button" role="tab" id="tab-btn-brand" class="tab-btn" data-tab="brand" aria-selected="false" tabindex="-1">
+            <span class="tab-num">04</span>
+            <span>Judul &amp; Brand</span>
+          </button>
+          <button type="button" role="tab" id="tab-btn-audio" class="tab-btn" data-tab="audio" aria-selected="false" tabindex="-1">
+            <span class="tab-num">05</span>
+            <span>Audio &amp; AI</span>
+          </button>
+          <button type="button" role="tab" id="tab-btn-outputs" class="tab-btn" data-tab="outputs" aria-selected="false" tabindex="-1">
+            <span class="tab-num">06</span>
+            <span>Hasil</span>
+            <span id="outputsCountBadge" class="tab-badge mono">0</span>
+          </button>
+        </div>
+
+        <div class="tab-panels">
+          <!-- TAB 01: SUMBER & KLIP -->
+          <div id="tab-clip" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-clip">
+            <div class="panel-box">
+              <div class="step-header">
+                <div class="step-title">
+                  <span class="step-badge bg-lime">01</span>
+                  <h2>Sumber Video &amp; Potong Klip</h2>
+                </div>
+                <div class="segmented" id="sourceSwitcher">
+                  <button type="button" class="seg-btn active" data-source="youtube">Link YouTube</button>
+                  <button type="button" class="seg-btn" data-source="local">Video dari HP</button>
+                </div>
+              </div>
+
+              <!-- Input YouTube -->
+              <div id="youtubeSourceBox">
+                <div class="input-group">
+                  <input
+                    type="url"
+                    id="ytUrl"
+                    placeholder="Tempel link YouTube di sini (contoh: https://youtu.be/...)"
+                    autocomplete="off"
+                  >
+                  <button type="button" id="inspectBtn" class="btn btn-accent">Cari Momen</button>
+                </div>
+
+                <div id="videoMeta" class="media-strip hidden">
+                  <img id="metaThumb" alt="Thumbnail">
+                  <div class="media-strip-info">
+                    <strong id="metaTitle"></strong>
+                    <span id="metaDetails" class="mono"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Input File HP -->
+              <div id="localSourceBox" class="hidden">
+                <label class="dropzone" for="localVideoInput">
+                  <input type="file" id="localVideoInput" accept="video/mp4,video/*" hidden>
+                  <strong id="localUploadTitle">Ketuk untuk pilih video (.mp4) dari Galeri HP</strong>
+                  <span id="localUploadMeta">Langsung diproses tanpa makan banyak RAM</span>
+                </label>
+              </div>
+
+              <!-- Saran Klip Otomatis -->
+              <div id="suggestedSection" class="suggested-block hidden">
+                <div class="section-bar">
+                  <strong>Rekomendasi Momen Menarik (Klik pilih 1 / banyak):</strong>
+                  <div class="inline-tools">
+                    <button type="button" id="selectAllClipsBtn" class="btn-inline">Pilih Semua</button>
+                    <button type="button" id="clearClipsBtn" class="btn-inline">Reset</button>
+                  </div>
+                </div>
+                <div id="suggestedList" class="filmstrip-grid"></div>
+                <div id="batchClipsEditor" class="batch-editor-list"></div>
+              </div>
+
+              <!-- Garis Waktu & Durasi Klip -->
+              <div class="timeline-section">
+                <div class="section-bar">
+                  <strong>Atur Waktu Potong (Geser di garis waktu):</strong>
+                  <div class="duration-presets">
+                    <button type="button" class="preset-pill" data-dur="15">15 dtk</button>
+                    <button type="button" class="preset-pill" data-dur="30">30 dtk</button>
+                    <button type="button" class="preset-pill active" data-dur="45">45 dtk</button>
+                    <button type="button" class="preset-pill" data-dur="60">60 dtk</button>
+                  </div>
+                </div>
+
+                <div class="timeline-wrap">
+                  <canvas id="timelineCanvas" width="680" height="56"></canvas>
+                  <div class="timeline-legend">
+                    <strong id="timelineCursorInfo" class="mono">Mulai 00:00 — Selesai 00:35 (35 detik)</strong>
+                    <span class="muted-text">Grafik tinggi = bagian paling sering ditonton</span>
+                  </div>
+                </div>
+
+                <div class="grid-2" style="margin-top:10px;">
+                  <label class="field">
+                    <span>Mulai dari Detik ke-</span>
+                    <input type="number" id="startSec" class="mono" value="0" min="0" step="1">
+                  </label>
+                  <label class="field">
+                    <span>Selesai di Detik ke-</span>
+                    <input type="number" id="endSec" class="mono" value="35" min="3" step="1">
+                  </label>
+                </div>
+              </div>
+
+              <!-- Pengaturan Batch & Hemat Kuota -->
+              <div class="sub-panel">
+                <div class="sub-panel-title">Auto-Clip Banyak &amp; Penghemat Kuota</div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Jumlah Klip ("Buat Banyak Klip")</span>
+                    <input type="number" id="batchCount" class="mono" value="3" min="2" max="15">
+                  </label>
+                  <label class="field">
+                    <span>Durasi per Klip Otomatis</span>
+                    <select id="batchDuration">
+                      <option value="0" selected>Otomatis Ikut Panjang Cerita (28–110 dtk)</option>
+                      <option value="35">Sekitar 35 Detik</option>
+                      <option value="50">Sekitar 50 Detik</option>
+                      <option value="75">Sekitar 75 Detik</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="check-row">
+                  <input type="checkbox" id="enableSmartCut" checked>
+                  <span>Potong pas di awal &amp; akhir kalimat (tidak terpotong tengah kata)</span>
+                </label>
+                <label class="check-row">
+                  <input type="checkbox" id="partialDownload">
+                  <span>Download potongan saja (Matikan = Cache full video agar klip lain instan)</span>
+                </label>
+                <div class="segmented hidden" id="clipSelectMode">
+                  <button type="button" class="seg-btn active" data-cmode="auto">Auto</button>
+                  <button type="button" class="seg-btn" data-cmode="manual">Manual</button>
+                  <button type="button" class="seg-btn" data-cmode="ai">Manual + AI</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 02: LAYOUT & VIDEO -->
+          <div id="tab-layout" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-layout" hidden="until-found">
+            <div class="panel-box">
+              <div class="step-header">
+                <div class="step-title">
+                  <span class="step-badge bg-yellow">02</span>
+                  <h2>Tampilan, Rasio &amp; Kualitas Video</h2>
+                </div>
+                <input type="hidden" id="aspectRatio" value="9:16">
+                <div class="segmented" id="aspectSwitcher">
+                  <button type="button" class="seg-btn active" data-aspect="9:16">9:16 Vertikal</button>
+                  <button type="button" class="seg-btn" data-aspect="2:3">2:3 Game</button>
+                  <button type="button" class="seg-btn" data-aspect="1:1">1:1 Kotak</button>
+                </div>
+              </div>
+
+              <input type="hidden" id="cropMode" value="face-track">
+              <div class="layout-grid" id="layoutCards">
+                <button type="button" class="layout-card active" data-mode="face-track">
+                  <div class="lc-meta">
+                    <strong>Ikuti Wajah Otomatis</strong>
+                    <small>Kamera fokus ke pembicara</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="auto-split">
+                  <div class="lc-meta">
+                    <strong>Auto 1 / 2 / Banyak</strong>
+                    <small>1 org penuh • 2+ org bagi layar</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="gaming-split">
+                  <div class="lc-meta">
+                    <strong>Gameplay 4:3 + Cam</strong>
+                    <small>Layar game luas + facecam</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="white-bar">
+                  <div class="lc-meta">
+                    <strong>Bar Putih Viral</strong>
+                    <small>Kotak judul putih di atas</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="split-screen">
+                  <div class="lc-meta">
+                    <strong>Split Podcast</strong>
+                    <small>Selalu bagi 2 atas &amp; bawah</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="group-stage">
+                  <div class="lc-meta">
+                    <strong>Grup Ramai (3+)</strong>
+                    <small>Atas semua • Bawah zoom</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="blur-bg">
+                  <div class="lc-meta">
+                    <strong>Utuh + Latar Blur</strong>
+                    <small>Video tidak dipotong</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="center">
+                  <div class="lc-meta">
+                    <strong>Tengah Statis</strong>
+                    <small>Potong tengah (tercepat)</small>
+                  </div>
+                </button>
+
+                <button type="button" class="layout-card" data-mode="manual">
+                  <div class="lc-meta">
+                    <strong>Geser Manual</strong>
+                    <small>Atur posisi kiri/kanan</small>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Pengaturan Khusus Gameplay 4:3 -->
+              <div id="gamingSplitWrap" class="sub-panel hidden">
+                <div class="sub-panel-title">Pengaturan Gameplay &amp; Facecam</div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Ukuran Layar Game</span>
+                    <select id="gamingAspect">
+                      <option value="4:3" selected>4:3 Luas (Minim Kepotong)</option>
+                      <option value="16:9">16:9 Utuh (100% Lebar)</option>
+                      <option value="fill">Penuh Setengah Bawah</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Posisi Kamera Wajah (Facecam)</span>
+                    <select id="gamingCamCorner">
+                      <option value="auto" selected>Otomatis Deteksi Wajah Streamer</option>
+                      <option value="br">Manual: Pojok Kanan Bawah</option>
+                      <option value="bl">Manual: Pojok Kiri Bawah</option>
+                      <option value="tr">Manual: Pojok Kanan Atas</option>
+                      <option value="tl">Manual: Pojok Kiri Atas</option>
+                      <option value="custom">Manual: Geser X / Y Sendiri</option>
+                      <option value="none">Tanpa Facecam (Game 4:3 Saja)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Geser Layar Game: <strong id="gamingPanXVal" class="mono">50%</strong></span>
+                    <input type="range" id="gamingPanX" min="0" max="100" value="50">
+                  </label>
+                  <label class="field" id="gamingCamSizeWrap">
+                    <span>Besar Facecam: <strong id="gamingCamSizeVal" class="mono">28%</strong></span>
+                    <input type="range" id="gamingCamSize" min="16" max="48" value="28">
+                  </label>
+                </div>
+                <div id="gamingCustomXY" class="grid-2 hidden">
+                  <label class="field">
+                    <span>Posisi X Facecam: <strong id="gamingCamXVal" class="mono">75%</strong></span>
+                    <input type="range" id="gamingCamX" min="0" max="100" value="75">
+                  </label>
+                  <label class="field">
+                    <span>Posisi Y Facecam: <strong id="gamingCamYVal" class="mono">72%</strong></span>
+                    <input type="range" id="gamingCamY" min="0" max="100" value="72">
+                  </label>
+                </div>
+              </div>
+
+              <!-- Geser Manual -->
+              <div id="manualOffsetWrap" class="sub-panel hidden">
+                <label class="field" style="margin-top:0;">
+                  <span>Geser Posisi Kamera Kiri/Kanan: <strong id="manualOffsetVal" class="mono">50%</strong></span>
+                  <input type="range" id="manualOffsetPct" min="0" max="100" value="50">
+                </label>
+              </div>
+
+              <!-- Kualitas & Filter Warna -->
+              <div class="sub-panel">
+                <div class="sub-panel-title">Kualitas Render &amp; Filter Warna</div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Kualitas &amp; Kecepatan Render</span>
+                    <select id="quality">
+                      <option value="fast" selected>720p Cepat (Disarankan untuk HP/Termux)</option>
+                      <option value="balanced">1080p Full HD (Lebih Tajam, Lebih Lama)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Filter Warna Video</span>
+                    <select id="videoLook">
+                      <option value="crisp" selected>Tajam &amp; Jernih (Crisp HD)</option>
+                      <option value="warm">Hangat Studio Podcast</option>
+                      <option value="vivid">Warna Cerah &amp; Kontras</option>
+                      <option value="cinema">Sinematik Kalem</option>
+                      <option value="bw">Hitam Putih</option>
+                      <option value="none">Asli Tanpa Filter</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 03: SUBTITLE -->
+          <div id="tab-subtitle" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-subtitle" hidden="until-found">
+            <div class="panel-box">
+              <div class="step-header">
+                <div class="step-title">
+                  <span class="step-badge bg-cyan">03</span>
+                  <h2>Subtitle Otomatis &amp; Transkrip</h2>
+                </div>
+                <label class="switch-inline">
+                  <input type="checkbox" id="enableSubs" checked>
+                  <span>Aktifkan Subtitle</span>
+                </label>
+              </div>
+
+              <div id="subsOptions">
+                <!-- Warna Highlight 1-Klik -->
+                <div class="field" style="margin-top:0;">
+                  <span>Warna Highlight Subtitle (1-Klik)</span>
+                  <div class="preset-bar">
+                    <button type="button" class="swatch-btn sub-preset active" data-primary="#ffffff" data-highlight="#c8ff00">
+                      <span class="swatch-dot" style="background:#c8ff00"></span> Hijau Stabillo
+                    </button>
+                    <button type="button" class="swatch-btn sub-preset" data-primary="#ffffff" data-highlight="#ffe600">
+                      <span class="swatch-dot" style="background:#ffe600"></span> Kuning Viral
+                    </button>
+                    <button type="button" class="swatch-btn sub-preset" data-primary="#ffffff" data-highlight="#00e5ff">
+                      <span class="swatch-dot" style="background:#00e5ff"></span> Biru Muda
+                    </button>
+                    <button type="button" class="swatch-btn sub-preset" data-primary="#ffffff" data-highlight="#39ff14">
+                      <span class="swatch-dot" style="background:#39ff14"></span> Hijau Neon
+                    </button>
+                    <button type="button" class="swatch-btn sub-preset" data-primary="#ffffff" data-highlight="#ff4d6d">
+                      <span class="swatch-dot" style="background:#ff4d6d"></span> Merah Muda
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid-3" style="margin-top:10px;">
+                  <label class="field">
+                    <span>Bahasa Video</span>
+                    <select id="subLang">
+                      <option value="auto" selected>Deteksi Otomatis</option>
+                      <option value="id">Bahasa Indonesia</option>
+                      <option value="ms">Bahasa Melayu</option>
+                      <option value="en">Bahasa Inggris</option>
+                      <option value="ar">Arab</option>
+                      <option value="zh-Hans">Mandarin</option>
+                      <option value="hi">Hindi</option>
+                      <option value="ja">Jepang</option>
+                      <option value="ko">Korea</option>
+                      <option value="th">Thailand</option>
+                      <option value="vi">Vietnam</option>
+                      <option value="tl">Tagalog</option>
+                      <option value="es">Spanyol</option>
+                      <option value="fr">Prancis</option>
+                      <option value="de">Jerman</option>
+                      <option value="ru">Rusia</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span>Font Utama</span>
+                    <select id="subFontName">
+                      <option value="Montserrat ExtraBold" selected>Montserrat ExtraBold</option>
+                      <option value="Poppins ExtraBold">Poppins ExtraBold</option>
+                      <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+                      <option value="Anton">Anton (Impact)</option>
+                      <option value="Bebas Neue">Bebas Neue</option>
+                      <option value="Oswald">Oswald Bold</option>
+                      <option value="Bangers">Bangers (Komik)</option>
+                      <option value="Space Grotesk">Space Grotesk</option>
+                      <option value="Playfair Display">Playfair Italic</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span>Gaya Kata Aktif</span>
+                    <select id="subHighlightFontMode">
+                      <option value="serif-italic" selected>Miring Estetik (Playfair)</option>
+                      <option value="sans-bold">Sama Font Utama (CapCut)</option>
+                      <option value="bangers">Font Gaming (Bangers)</option>
+                      <option value="anton">Font Impact (Anton)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="grid-3" style="margin-top:10px;">
+                  <div class="field">
+                    <span>Bentuk Huruf</span>
+                    <input type="hidden" id="subTextCase" value="lower">
+                    <div class="segmented seg-full" id="caseSwitcher">
+                      <button type="button" class="seg-btn active" data-case="lower">aa</button>
+                      <button type="button" class="seg-btn" data-case="upper">AA</button>
+                      <button type="button" class="seg-btn" data-case="title">Aa</button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <span>Kata / Baris</span>
+                    <input type="hidden" id="wordsPerLine" value="2">
+                    <div class="segmented seg-full" id="wplSwitcher">
+                      <button type="button" class="seg-btn" data-wpl="1">1</button>
+                      <button type="button" class="seg-btn active" data-wpl="2">2</button>
+                      <button type="button" class="seg-btn" data-wpl="3">3</button>
+                      <button type="button" class="seg-btn" data-wpl="4">4</button>
+                    </div>
+                  </div>
+
+                  <label class="field">
+                    <span>Latar Teks</span>
+                    <select id="subBorderMode">
+                      <option value="outline" selected>Garis Tepi Hitam</option>
+                      <option value="box">Kotak Gelap</option>
+                      <option value="glow">Efek Cahaya (Glow)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="grid-2" style="margin-top:10px;">
+                  <label class="field">
+                    <span>Ukuran Huruf: <strong id="subFontSizeVal" class="mono">60px</strong></span>
+                    <input type="range" id="subFontSize" min="44" max="82" value="60">
+                  </label>
+                  <div class="field">
+                    <div class="field-top-row">
+                      <span>Posisi Tinggi: <strong id="subMarginVVal" class="mono">440</strong></span>
+                      <div class="duration-presets" id="subPosPresets">
+                        <button type="button" class="preset-pill" data-pos="1380">Atas</button>
+                        <button type="button" class="preset-pill" data-pos="920">Tengah</button>
+                        <button type="button" class="preset-pill active" data-pos="440">Bawah</button>
+                      </div>
+                    </div>
+                    <input type="range" id="subMarginV" min="180" max="1500" value="440">
+                  </div>
+                </div>
+
+                <div class="grid-3" style="margin-top:10px;align-items:end;">
+                  <label class="field">
+                    <span>Warna Teks Biasa</span>
+                    <input type="color" id="subPrimaryColor" value="#ffffff">
+                  </label>
+                  <label class="field">
+                    <span>Warna Kata Aktif</span>
+                    <input type="color" id="subHighlightColor" value="#c8ff00">
+                  </label>
+                  <label class="check-row" style="margin-top:0;padding-bottom:6px;">
+                    <input type="checkbox" id="enablePopSubs" checked>
+                    <span>Animasi Pop</span>
+                  </label>
+                </div>
+
+                <div class="sub-panel">
+                  <div class="sub-editor-bar" style="margin-top:0;">
+                    <button type="button" id="loadSubEditorBtn" class="btn btn-secondary">Muat &amp; Edit Teks Subtitle</button>
+                    <button type="button" id="clearCustomSubsBtn" class="btn-inline hidden">Kembali ke Otomatis</button>
+                  </div>
+                  <div id="subEditorBox" class="sub-editor-box hidden"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 04: JUDUL & BRAND -->
+          <div id="tab-brand" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-brand" hidden="until-found">
+            <div class="panel-box">
+              <div class="step-header">
+                <div class="step-title">
+                  <span class="step-badge bg-pink">04</span>
+                  <h2>Judul Video, Overlay &amp; Watermark</h2>
+                </div>
+              </div>
+
+              <!-- Judul di Atas Video -->
+              <div class="grid-2" style="margin-top:0;">
+                <label class="field">
+                  <span>Judul di Atas Video (Opsional)</span>
+                  <input type="text" id="bannerText" placeholder="Tulis judul klip di sini...">
+                </label>
+                <label class="field">
+                  <span>Gaya Tampilan Judul</span>
+                  <select id="titleCardStyle">
+                    <option value="acid-tag" selected>Label Hijau + Teks Tebal</option>
+                    <option value="pill">Kapsul Warna di Atas</option>
+                    <option value="editorial">Teks Miring Estetik</option>
+                    <option value="boxed">Kotak Gelap</option>
+                    <option value="minimal">Garis Minimalis</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="grid-2">
+                <label class="field">
+                  <span>Lama Judul Tampil</span>
+                  <select id="hookDuration">
+                    <option value="3.5" selected>3,5 Detik Awal (Lalu Hilang Halus)</option>
+                    <option value="5">5 Detik Awal (Lalu Hilang Halus)</option>
+                    <option value="0">Tampil Terus Sepanjang Video</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Warna Aksen Judul &amp; Garis Atas</span>
+                  <input type="color" id="bannerColor" value="#c8ff00">
+                </label>
+              </div>
+
+              <div class="checks-grid">
+                <label class="check-row">
+                  <input type="checkbox" id="enableTitleInVideo" checked>
+                  <span>Tampilkan Judul di Video</span>
+                </label>
+                <label class="check-row">
+                  <input type="checkbox" id="enableWatermark" checked>
+                  <span>Tampilkan Watermark</span>
+                </label>
+                <label class="check-row">
+                  <input type="checkbox" id="enableVignette" checked>
+                  <span>Bayangan Gelap Bawah</span>
+                </label>
+                <label class="check-row">
+                  <input type="checkbox" id="enableProgressBar" checked>
+                  <span>Garis Progres di Atas</span>
+                </label>
+              </div>
+
+              <!-- Watermark -->
+              <div class="sub-panel">
+                <div class="sub-panel-title">Watermark Akun &amp; Logo PNG</div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Watermark Baris 1 (Nama Akun)</span>
+                    <input type="text" id="watermarkText" placeholder="Contoh: @akun_kamu">
+                  </label>
+                  <label class="field">
+                    <span>Watermark Baris 2 (Opsional)</span>
+                    <input type="text" id="watermarkText2" placeholder="Contoh: Jangan lupa follow">
+                  </label>
+                </div>
+
+                <div class="grid-2" style="margin-top:8px;">
+                  <label class="dropzone dropzone-sm" for="wmLogoInput">
+                    <input type="file" id="wmLogoInput" accept="image/png,image/webp,image/jpeg" hidden>
+                    <strong id="wmLogoTitle">Upload Logo PNG Transparan</strong>
+                  </label>
+                  <div class="field" style="margin-top:0;">
+                    <span>Posisi Watermark</span>
+                    <select id="wmPosition">
+                      <option value="bottom-center" selected>Bawah Tengah</option>
+                      <option value="top-left">Atas Kiri</option>
+                      <option value="top-right">Atas Kanan</option>
+                      <option value="top-center">Atas Tengah</option>
+                      <option value="bottom-right">Bawah Kanan</option>
+                    </select>
+                    <button type="button" id="clearWmLogoBtn" class="btn-inline hidden" style="margin-top:6px;">Hapus Logo</button>
+                  </div>
+                </div>
+
+                <div class="grid-3" style="margin-top:10px;">
+                  <label class="field">
+                    <span>Ukuran WM: <strong id="wmScaleVal" class="mono">100%</strong></span>
+                    <input type="range" id="wmScale" min="40" max="180" value="100">
+                  </label>
+                  <label class="field">
+                    <span>Opacity 1: <strong id="wmOpacity1Val" class="mono">90%</strong></span>
+                    <input type="range" id="wmOpacity1" min="15" max="100" value="90">
+                  </label>
+                  <label class="field">
+                    <span>Opacity 2: <strong id="wmOpacity2Val" class="mono">60%</strong></span>
+                    <input type="range" id="wmOpacity2" min="15" max="100" value="60">
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 05: AUDIO & AI -->
+          <div id="tab-audio" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-audio" hidden="until-found">
+            <div class="panel-box">
+              <div class="step-header">
+                <div class="step-title">
+                  <span class="step-badge bg-purple">05</span>
+                  <h2>Musik Latar (BGM) &amp; Asisten AI</h2>
+                </div>
+              </div>
+
+              <!-- BGM -->
+              <div class="sub-panel" style="margin-top:0;">
+                <div class="sub-panel-title">Musik Latar &amp; Kualitas Suara</div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Pilih Musik Latar (BGM)</span>
+                    <select id="bgmSelect">
+                      <option value="">Tanpa Musik Latar</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Volume Musik: <strong id="bgmVolVal" class="mono">14%</strong></span>
+                    <input type="range" id="bgmVolume" min="4" max="40" value="14">
+                  </label>
+                </div>
+                <div class="audio-actions">
+                  <label class="btn btn-secondary" style="cursor:pointer;">
+                    + Tambah Lagu MP3 dari HP
+                    <input type="file" id="bgmUploadInput" accept="audio/*" hidden>
+                  </label>
+                  <label class="check-row" style="margin:0;">
+                    <input type="checkbox" id="enableAudioNorm" checked>
+                    <span>Perjelas &amp; Ratakan Suara Bicara</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- AI Helper -->
+              <div class="sub-panel">
+                <div class="section-bar" style="margin-bottom:10px;">
+                  <div class="sub-panel-title" style="margin:0;">AI Pembuat Judul, Hook &amp; Caption</div>
+                  <span id="aiScoreBadge" class="brand-tag">#HIGHLIGHT ★ 9</span>
+                </div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Layanan AI</span>
+                    <select id="aiProvider">
+                      <option value="gemini" selected>Google Gemini (Gratis)</option>
+                      <option value="ollama">Ollama Lokal</option>
+                    </select>
+                  </label>
+                  <label class="field" id="aiKeyWrap">
+                    <span>Gemini API Key</span>
+                    <input type="password" id="aiApiKey" placeholder="Tempel API Key Gemini...">
+                  </label>
+                  <label class="field hidden" id="aiOllamaWrap">
+                    <span>Alamat Ollama</span>
+                    <input type="url" id="aiOllamaUrl" class="mono" value="http://127.0.0.1:11434">
+                  </label>
+                </div>
+                <button type="button" id="generateAiHookBtn" class="btn btn-pop-purple" style="margin-top:10px;width:100%;">
+                  Buat Judul, Hook &amp; Caption dengan AI
+                </button>
+                <div id="aiResultBox" class="hidden" style="margin-top:10px;">
+                  <label class="field">
+                    <span>Kalimat Pembuka (Hook)</span>
+                    <input type="text" id="aiOpeningHookOut" readonly>
+                  </label>
+                  <label class="field">
+                    <span>Caption &amp; Hashtag</span>
+                    <textarea id="aiCaptionOut" rows="3"></textarea>
+                  </label>
+                  <button type="button" id="copyAiCaptionBtn" class="btn btn-secondary" style="margin-top:8px;">Salin Caption</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 06: HASIL VIDEO -->
+          <div id="tab-outputs" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-outputs" hidden="until-found">
+            <div class="panel-box">
+              <div class="step-header">
+                <div class="step-title">
+                  <span class="step-badge bg-lime">06</span>
+                  <h2>Hasil Video Kamu</h2>
+                </div>
+                <div class="inline-tools">
+                  <button type="button" id="refreshOutputsBtn" class="btn btn-secondary btn-sm">Segarkan</button>
+                </div>
+              </div>
+              <div id="outputsList" class="outputs-list">
+                <p class="empty-msg">Belum ada video yang selesai dibuat.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KOLOM KANAN: PREVIEW MONITOR + TOMBOL EKSEKUSI SELALU TERLIHAT -->
+    <aside class="monitor-col">
+      <div class="panel-box monitor-box">
+        <div class="panel-head">
+          <div>
+            <h2>Contoh Tampilan</h2>
+            <span id="previewModeTag" class="mono muted-text">9:16 • Ikuti Wajah</span>
+          </div>
+          <label class="switch-inline" title="Tampilkan batas aman tombol TikTok/Reels">
+            <input type="checkbox" id="showSafeZones">
+            <span>Batas Aman</span>
+          </label>
+        </div>
+        <div class="monitor-bezel">
+          <canvas id="previewCanvas" width="540" height="960"></canvas>
+        </div>
+
+        <!-- TOMBOL EKSEKUSI UTAMA (SELALU AKTIF DI SEMUA TAB) -->
+        <div class="master-bar">
+          <button type="button" id="renderBtn" class="btn btn-primary-action">
+            Buat 1 Klip Sekarang
+          </button>
+          <button type="button" id="renderBatchBtn" class="btn btn-batch-action">
+            Buat 3 Klip Otomatis
+          </button>
+        </div>
+      </div>
+
+      <!-- KOTAK PROGRES RENDER -->
+      <div id="jobBox" class="panel-box telemetry-box hidden">
+        <div class="telemetry-head">
+          <div>
+            <strong id="jobStage">Menyiapkan proses...</strong>
+            <span id="jobPct" class="mono badge-pct">0%</span>
+          </div>
+          <button type="button" id="cancelJobBtn" class="btn-danger-sm">Batalkan</button>
+        </div>
+        <div class="progress-rail">
+          <div id="jobBar" class="progress-meter"></div>
+        </div>
+        <pre id="jobLogs" class="telemetry-log mono"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js?v=14"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "autoclip-local",
+  "version": "1.0.0",
+  "description": "Local AutoClip Studio (YouTube Downloader + FFmpeg + Canvas Overlay + Auto Subs + Face Tracking) for Node.js & Termux",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "autoclip",
+    "ffmpeg",
+    "yt-dlp",
+    "termux",
+    "shorts",
+    "reels",
+    "tiktok",
+    "subtitles"
+  ],
+  "license": "MIT"
+}
