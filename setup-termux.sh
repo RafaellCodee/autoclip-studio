@@ -31,16 +31,19 @@ fi
 
 cat > "$HOME/.termux/autoclip-start.sh" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
+export HOME="/data/data/com.termux/files/home"
+export PATH="/data/data/com.termux/files/usr/bin:\$PATH"
 if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
   exit 0
 fi
 termux-wake-lock >/dev/null 2>&1 || true
 cd "$PROJECT_DIR" || exit 1
-nohup node server.js > "\$HOME/.termux/autoclip-server.log" 2>&1 &
+exec /data/data/com.termux/files/usr/bin/node server.js > "\$HOME/.termux/autoclip-server.log" 2>&1 < /dev/null
 EOF
 
 cat > "$HOME/.termux/autoclip-stop.sh" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
+export PATH="/data/data/com.termux/files/usr/bin:\$PATH"
 pkill -f "node server.js" >/dev/null 2>&1 || true
 termux-wake-unlock >/dev/null 2>&1 || true
 EOF
