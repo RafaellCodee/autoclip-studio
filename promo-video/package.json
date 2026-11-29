@@ -6,7 +6,7 @@
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render AutoClipPromo out/autoclip-studio-promo.mp4",
-    "render:vertical": "remotion render AutoClipPromoVertical out/autoclip-studio-promo-vertical.mp4",
+    "render:tutorial": "remotion render AutoClipTutorial out/autoclip-studio-tutorial.mp4",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
