@@ -1,7 +1,8 @@
 const state = {
   sourceMode: 'youtube',
   clipMode: 'auto', // 'auto' | 'manual' | 'ai'
-  aspectRatio: '9:16', // '9:16' | '1:1'
+  clipFilter: 'all', // 'all' | 'hot' | 'selected'
+  aspectRatio: '9:16', // '9:16' | '2:3' | '1:1'
   video: null,
   localVideo: null,
   thumbImg: null,
@@ -11,6 +12,9 @@ const state = {
   selectedClips: new Set(),
   batchClipTitles: {},
   customSubtitleCues: null,
+  customSubtitleWords: null,
+  selectedWordIdx: -1,
+  captionEditCount: 0,
   lastOutputCount: 0,
   gallerySupported: false,
   isDraggingTimeline: false,
@@ -353,8 +357,11 @@ function drawStyledTitleCard(ctx, width, height, text, styleMode, accentColor) {
   ctx.restore();
 }
 
-function drawWatermarkLayer(ctx, width, height) {
+function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadge = false } = {}) {
   if (!el('enableWatermark').checked) return;
+
+  const motion = el('wmMotion') ? el('wmMotion').value : 'static';
+  if (!forceDraw && motion !== 'static') return;
 
   const pos = el('wmPosition').value;
   const scale = (Number(el('wmScale').value) || 100) / 100;
@@ -362,12 +369,13 @@ function drawWatermarkLayer(ctx, width, height) {
   const op2 = (Number(el('wmOpacity2').value) || 60) / 100;
   const line1 = el('watermarkText').value.trim();
   const line2 = el('watermarkText2').value.trim();
+  const sticker = el('wmSticker') ? el('wmSticker').value.trim() : '';
   const hasLogo = state.wmLogoImg && state.wmLogoImg.complete && state.wmLogoImg.naturalWidth > 0;
 
-  if (!hasLogo && !line1 && !line2) return;
+  if (!hasLogo && !line1 && !line2 && !sticker) return;
 
   let anchorX = width / 2;
-  let anchorY = height * 0.92;
+  let anchorY = height * 0.90;
   let align = 'center';
 
   if (pos === 'top-left') {
@@ -384,8 +392,14 @@ function drawWatermarkLayer(ctx, width, height) {
     align = 'center';
   } else if (pos === 'bottom-right') {
     anchorX = width * 0.93;
-    anchorY = height * 0.91;
+    anchorY = height * 0.89;
     align = 'right';
+  }
+
+  if (previewBadge && motion !== 'static') {
+    anchorX = width * 0.5;
+    anchorY = height * 0.14;
+    align = 'center';
   }
 
   ctx.save();
@@ -393,6 +407,16 @@ function drawWatermarkLayer(ctx, width, height) {
   ctx.textBaseline = 'top';
 
   let curY = anchorY;
+
+  if (sticker) {
+    const sf = Math.round(width * 0.09 * scale);
+    ctx.font = `${sf}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.globalAlpha = op1;
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 8;
+    ctx.fillText(sticker, anchorX, curY);
+    curY += sf * 1.05;
+  }
 
   if (hasLogo) {
     const img = state.wmLogoImg;
@@ -428,7 +452,92 @@ function drawWatermarkLayer(ctx, width, height) {
     ctx.fillText(line2, anchorX, curY);
   }
 
+  if (previewBadge && motion !== 'static') {
+    const badge = motion === 'bounce' ? 'ANTI-CR BOUNCE' : 'ANTI-CR FLOAT';
+    const bf = Math.max(10, Math.round(width * 0.02));
+    ctx.globalAlpha = 0.85;
+    ctx.font = `800 ${bf}px monospace`;
+    ctx.fillStyle = '#c8ff00';
+    ctx.shadowColor = '#000000';
+    ctx.shadowBlur = 4;
+    ctx.fillText(badge, anchorX, anchorY - bf * 1.35);
+  }
+
   ctx.restore();
+}
+
+function exportFloatingWatermarkPng() {
+  if (!el('enableWatermark').checked) return null;
+  const motion = el('wmMotion') ? el('wmMotion').value : 'static';
+  if (motion === 'static') return null;
+
+  const scale = (Number(el('wmScale').value) || 100) / 100;
+  const op1 = (Number(el('wmOpacity1').value) || 90) / 100;
+  const op2 = (Number(el('wmOpacity2').value) || 60) / 100;
+  const line1 = el('watermarkText').value.trim();
+  const line2 = el('watermarkText2').value.trim();
+  const sticker = el('wmSticker') ? el('wmSticker').value.trim() : '';
+  const hasLogo = state.wmLogoImg && state.wmLogoImg.complete && state.wmLogoImg.naturalWidth > 0;
+  if (!hasLogo && !line1 && !line2 && !sticker) return null;
+
+  const refW = 1080;
+  const c = document.createElement('canvas');
+  c.width = 460;
+  c.height = 300;
+  const ctx = c.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+
+  const cx = c.width / 2;
+  let curY = 14;
+
+  if (sticker) {
+    const sf = Math.round(refW * 0.095 * scale);
+    ctx.font = `${sf}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.globalAlpha = op1;
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 10;
+    ctx.fillText(sticker, cx, curY);
+    curY += sf * 1.08;
+  }
+
+  if (hasLogo) {
+    const img = state.wmLogoImg;
+    const targetH = Math.round(refW * 0.075 * scale);
+    const targetW = Math.min(c.width - 24, Math.round((img.naturalWidth / img.naturalHeight) * targetH));
+    ctx.globalAlpha = op1;
+    ctx.drawImage(img, cx - targetW / 2, curY, targetW, targetH);
+    curY += targetH + 8;
+  }
+
+  if (line1) {
+    const f1 = Math.round(refW * 0.036 * scale);
+    ctx.font = `700 ${f1}px system-ui, sans-serif`;
+    ctx.globalAlpha = op1;
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 8;
+    ctx.fillText(line1, cx, curY, c.width - 20);
+    curY += f1 * 1.25;
+  }
+
+  if (line2) {
+    const f2 = Math.round(refW * 0.026 * scale);
+    ctx.font = `600 ${f2}px system-ui, sans-serif`;
+    ctx.globalAlpha = op2;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 6;
+    ctx.fillText(line2, cx, curY, c.width - 20);
+    curY += f2 * 1.25;
+  }
+
+  const trimH = Math.max(40, Math.min(c.height, Math.ceil(curY + 14)));
+  const out = document.createElement('canvas');
+  out.width = c.width;
+  out.height = trimH;
+  out.getContext('2d').drawImage(c, 0, 0);
+  return out.toDataURL('image/png');
 }
 
 function getPreviewCssFilter() {
@@ -893,7 +1002,10 @@ function drawOverlayLayers(
   }
 
   if (includePersistent) {
-    drawWatermarkLayer(ctx, width, height);
+    drawWatermarkLayer(ctx, width, height, {
+      forceDraw: includePreviewBg,
+      previewBadge: includePreviewBg,
+    });
   }
 
   if (includePreviewBg && el('enableProgressBar').checked) {
@@ -904,7 +1016,7 @@ function drawOverlayLayers(
     ctx.fillRect(0, 0, width * 0.45, barH);
   }
 
-  // Live Caption Preview (shows Mixed Sans + Italic Serif Highlight & aa/AA/Aa case!)
+  // Live Caption Preview (supports Plain White, Outline, Glow, Subtract, Box & Word-Editor live word!)
   if (includePreviewBg && el('enableSubs').checked) {
     const primary = el('subPrimaryColor').value || '#ffffff';
     const highlight = el('subHighlightColor').value || '#c8ff00';
@@ -922,17 +1034,31 @@ function drawOverlayLayers(
     ctx.save();
     ctx.textBaseline = 'middle';
 
-    const sample1 = formatPreviewCase('semua ', textCase);
-    const sample2 = formatPreviewCase('tokeniz.', textCase);
+    const selWord =
+      Array.isArray(state.customSubtitleWords) &&
+      state.selectedWordIdx >= 0 &&
+      state.customSubtitleWords[state.selectedWordIdx]
+        ? state.customSubtitleWords[state.selectedWordIdx]
+        : null;
+    const prevWord =
+      selWord && state.selectedWordIdx > 0
+        ? state.customSubtitleWords[state.selectedWordIdx - 1]
+        : null;
+
+    const sample1 = formatPreviewCase(prevWord ? `${prevWord.text} ` : 'semua ', textCase);
+    const sample2 = formatPreviewCase(selWord ? selWord.text : 'tokeniz.', textCase);
 
     const font1 = `${isPlayfairBase ? 'italic 700' : '800'} ${fontSize}px ${baseFontCss}`;
-    let font2 = `900 ${Math.round(fontSize * 1.1)}px ${baseFontCss}`;
-    if (hlMode === 'serif-italic') {
-      font2 = `italic 700 ${Math.round(fontSize * 1.18)}px "Playfair Display", Georgia, serif`;
+    const word2Size = selWord && selWord.fontSize ? Math.round((selWord.fontSize / 1080) * width) : Math.round(fontSize * 1.14);
+    let font2 = `900 ${word2Size}px ${baseFontCss}`;
+    if (selWord && selWord.fontName) {
+      font2 = `${selWord.fontName === 'Playfair Display' ? 'italic 700' : '800'} ${word2Size}px "${selWord.fontName}", sans-serif`;
+    } else if (hlMode === 'serif-italic') {
+      font2 = `italic 700 ${Math.round(word2Size * 1.04)}px "Playfair Display", Georgia, serif`;
     } else if (hlMode === 'bangers') {
-      font2 = `700 ${Math.round(fontSize * 1.16)}px "Bangers", ${baseFontCss}`;
+      font2 = `700 ${word2Size}px "Bangers", ${baseFontCss}`;
     } else if (hlMode === 'anton') {
-      font2 = `700 ${Math.round(fontSize * 1.14)}px "Anton", ${baseFontCss}`;
+      font2 = `700 ${word2Size}px "Anton", ${baseFontCss}`;
     }
 
     ctx.font = font1;
@@ -946,23 +1072,39 @@ function drawOverlayLayers(
       ctx.fillStyle = 'rgba(0,0,0,0.74)';
       drawRoundedRect(ctx, startX - 12, y - fontSize * 0.7, totalW + 24, fontSize * 1.4, 7);
       ctx.fill();
+    } else if (borderMode === 'subtract') {
+      ctx.fillStyle = highlight;
+      drawRoundedRect(ctx, startX - 12, y - fontSize * 0.72, totalW + 24, fontSize * 1.44, 6);
+      ctx.fill();
     } else if (borderMode === 'glow') {
       ctx.shadowColor = highlight;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 14;
+    } else if (borderMode === 'plain') {
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 6;
     }
 
-    ctx.lineWidth = borderMode === 'box' ? 0 : Math.max(4, width * 0.011);
+    const useStroke = borderMode === 'outline' || borderMode === 'glow';
+    ctx.lineWidth = useStroke ? Math.max(4, width * 0.011) : borderMode === 'plain' ? 1.5 : 0;
     ctx.strokeStyle = '#000000';
     ctx.textAlign = 'left';
 
+    const fill1 = borderMode === 'subtract' ? '#111111' : primary;
+    const fill2 =
+      selWord && selWord.color
+        ? selWord.color
+        : borderMode === 'subtract'
+          ? '#000000'
+          : highlight;
+
     ctx.font = font1;
-    if (borderMode !== 'box') ctx.strokeText(sample1, startX, y);
-    ctx.fillStyle = primary;
+    if (useStroke || borderMode === 'plain') ctx.strokeText(sample1, startX, y);
+    ctx.fillStyle = fill1;
     ctx.fillText(sample1, startX, y);
 
     ctx.font = font2;
-    if (borderMode !== 'box') ctx.strokeText(sample2, startX + w1, y);
-    ctx.fillStyle = highlight;
+    if (useStroke || borderMode === 'plain') ctx.strokeText(sample2, startX + w1, y);
+    ctx.fillStyle = fill2;
     ctx.fillText(sample2, startX + w1, y);
     ctx.restore();
   }
@@ -991,9 +1133,12 @@ function renderPreviewCanvas() {
 
 function exportTransparentOverlayPng(customBannerText = null) {
   const isWhiteBar = el('cropMode').value === 'white-bar';
+  const isStaticWm = !el('wmMotion') || el('wmMotion').value === 'static';
   const hasWm =
     el('enableWatermark').checked &&
+    isStaticWm &&
     (Boolean(state.wmLogoImg) ||
+      (el('wmSticker') && el('wmSticker').value.trim().length > 0) ||
       el('watermarkText').value.trim().length > 0 ||
       el('watermarkText2').value.trim().length > 0);
   const hasPersistent = isWhiteBar || el('enableVignette').checked || hasWm;
@@ -1065,6 +1210,69 @@ function renderBatchClipsEditor() {
   });
 }
 
+function updateClipStatsSummary() {
+  const pill = el('clipStatsSummary');
+  if (!pill) return;
+  const list = state.video && Array.isArray(state.video.suggestedClips) ? state.video.suggestedClips : [];
+  const hotCount = list.filter((c) => Number(c.stars || 0) >= 8).length;
+  pill.textContent = `${list.length} ditemukan • ${hotCount} hot • ${state.selectedClips.size} dipilih`;
+}
+
+function applyClipFilter() {
+  const cards = el('suggestedList') ? el('suggestedList').querySelectorAll('.film-card') : [];
+  const list = state.video && Array.isArray(state.video.suggestedClips) ? state.video.suggestedClips : [];
+  cards.forEach((card) => {
+    const idx = Number(card.dataset.idx);
+    const clip = list[idx];
+    let show = true;
+    if (state.clipFilter === 'hot') {
+      show = Boolean(clip && Number(clip.stars || 0) >= 8);
+    } else if (state.clipFilter === 'selected') {
+      show = state.selectedClips.has(idx);
+    }
+    card.classList.toggle('hidden', !show);
+  });
+  updateClipStatsSummary();
+}
+
+function updateFontLivePreview() {
+  const stage = el('fontLivePreview');
+  if (!stage) return;
+  const fontName = el('subFontName') ? el('subFontName').value : 'Montserrat ExtraBold';
+  const borderMode = el('subBorderMode') ? el('subBorderMode').value : 'outline';
+  const highlight = el('subHighlightColor') ? el('subHighlightColor').value : '#c8ff00';
+  const textCase = el('subTextCase') ? el('subTextCase').value : 'lower';
+
+  stage.style.fontFamily = `"${fontName}", sans-serif`;
+  stage.style.fontStyle = fontName === 'Playfair Display' ? 'italic' : 'normal';
+  stage.textContent = formatPreviewCase('Contoh Caption Viral', textCase);
+
+  if (borderMode === 'subtract') {
+    stage.style.background = highlight;
+    stage.style.color = '#111111';
+    stage.style.textShadow = 'none';
+  } else if (borderMode === 'glow') {
+    stage.style.background = '#111111';
+    stage.style.color = '#ffffff';
+    stage.style.textShadow = `0 0 14px ${highlight}, 0 0 4px #000000`;
+  } else if (borderMode === 'plain') {
+    stage.style.background = '#111111';
+    stage.style.color = '#ffffff';
+    stage.style.textShadow = '0 2px 6px rgba(0,0,0,0.8)';
+  } else {
+    stage.style.background = '#111111';
+    stage.style.color = '#ffffff';
+    stage.style.textShadow = '2px 2px 0 #000000, -1px -1px 0 #000000';
+  }
+
+  document.querySelectorAll('#fontCardsGrid .font-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.font === fontName);
+  });
+  document.querySelectorAll('#captionStylePills .preset-pill').forEach((p) => {
+    p.classList.toggle('active', p.dataset.bmode === borderMode);
+  });
+}
+
 function updateBatchButtonLabel() {
   const btn = el('renderBatchBtn');
   if (!btn || btn.disabled) return;
@@ -1113,9 +1321,13 @@ async function handleInspect() {
 
     state.video = data;
     state.customSubtitleCues = null;
+    state.customSubtitleWords = null;
+    state.selectedWordIdx = -1;
+    state.captionEditCount = 0;
     state.batchClipTitles = {};
     el('subEditorBox').classList.add('hidden');
     el('clearCustomSubsBtn').classList.add('hidden');
+    if (el('captionEditCountBadge')) el('captionEditCountBadge').classList.add('hidden');
 
     el('metaTitle').textContent = data.title;
     const cacheTag = data.cached ? ' • CACHED' : '';
@@ -1168,6 +1380,7 @@ async function handleInspect() {
           el('endSec').value = clip.end;
           updateBatchButtonLabel();
           renderBatchClipsEditor();
+          applyClipFilter();
           renderTimeline();
         });
         list.appendChild(card);
@@ -1180,6 +1393,7 @@ async function handleInspect() {
     }
     updateBatchButtonLabel();
     renderBatchClipsEditor();
+    applyClipFilter();
     renderTimeline();
     showToast('Media & filmstrip klip siap.');
   } catch (err) {
@@ -1220,7 +1434,266 @@ async function handleLocalVideoUpload(file) {
   }
 }
 
-// 7. Subtitle Cue Editor
+// 7. Interactive Word-by-Word Caption Editor (ala SOCL Visuals)
+const WORD_FONT_OPTIONS = [
+  { value: '', label: 'Default (style)' },
+  { value: 'Montserrat ExtraBold', label: 'Montserrat' },
+  { value: 'Poppins ExtraBold', label: 'Poppins' },
+  { value: 'Plus Jakarta Sans', label: 'Plus Jakarta' },
+  { value: 'Anton', label: 'Anton' },
+  { value: 'Bebas Neue', label: 'Bebas Neue' },
+  { value: 'Oswald', label: 'Oswald' },
+  { value: 'Bangers', label: 'Bangers' },
+  { value: 'Space Grotesk', label: 'Space Grotesk' },
+  { value: 'Playfair Display', label: 'Playfair Italic' },
+];
+
+const WORD_COLOR_OPTIONS = [
+  { value: '', label: 'Inherit' },
+  { value: '#ffffff', label: 'Putih' },
+  { value: '#c8ff00', label: 'Hijau Stabillo' },
+  { value: '#ffe600', label: 'Kuning Viral' },
+  { value: '#00e5ff', label: 'Biru Muda' },
+  { value: '#ff4d6d', label: 'Merah Muda' },
+  { value: '#39ff14', label: 'Hijau Neon' },
+];
+
+function updateCaptionEditBadge() {
+  const badge = el('captionEditCountBadge');
+  if (!badge) return;
+  if (Array.isArray(state.customSubtitleWords) && state.customSubtitleWords.length > 0) {
+    badge.textContent = `${state.captionEditCount} edit • ${state.customSubtitleWords.length} kata`;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function renderWordCaptionEditor() {
+  const box = el('subEditorBox');
+  if (!box) return;
+  const words = state.customSubtitleWords;
+  if (!Array.isArray(words) || words.length === 0) {
+    box.classList.add('hidden');
+    updateCaptionEditBadge();
+    return;
+  }
+
+  if (state.selectedWordIdx < 0 || state.selectedWordIdx >= words.length) {
+    state.selectedWordIdx = 0;
+  }
+
+  box.innerHTML = '';
+
+  // Toolbar: Shift All (-100ms / +100ms) + info
+  const toolbar = document.createElement('div');
+  toolbar.className = 'word-editor-toolbar';
+
+  const info = document.createElement('span');
+  info.className = 'muted-text mono';
+  info.textContent = `Klik kata untuk edit teks, ukuran, font, warna & waktu`;
+
+  const shiftGroup = document.createElement('div');
+  shiftGroup.className = 'inline-tools';
+
+  const shiftBack = document.createElement('button');
+  shiftBack.type = 'button';
+  shiftBack.className = 'btn-inline';
+  shiftBack.textContent = 'Geser Semua -100ms';
+  shiftBack.addEventListener('click', () => {
+    state.customSubtitleWords.forEach((w) => {
+      w.startMs = Math.max(0, w.startMs - 100);
+      w.endMs = Math.max(w.startMs + 60, w.endMs - 100);
+    });
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    showToast('Semua kata digeser -100ms.');
+  });
+
+  const shiftFwd = document.createElement('button');
+  shiftFwd.type = 'button';
+  shiftFwd.className = 'btn-inline';
+  shiftFwd.textContent = 'Geser Semua +100ms';
+  shiftFwd.addEventListener('click', () => {
+    state.customSubtitleWords.forEach((w) => {
+      w.startMs += 100;
+      w.endMs += 100;
+    });
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    showToast('Semua kata digeser +100ms.');
+  });
+
+  shiftGroup.append(shiftBack, shiftFwd);
+  toolbar.append(info, shiftGroup);
+  box.appendChild(toolbar);
+
+  // Horizontal clickable word strip
+  const strip = document.createElement('div');
+  strip.className = 'word-strip';
+
+  words.forEach((w, idx) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    const isEdited = Boolean(w.fontSize || w.fontName || w.color || w._edited);
+    chip.className =
+      'word-chip' +
+      (idx === state.selectedWordIdx ? ' active' : '') +
+      (isEdited ? ' edited' : '');
+    chip.innerHTML = `<span>${w.text}</span><small>${(w.startMs / 1000).toFixed(2)}s</small>`;
+    chip.addEventListener('click', () => {
+      state.selectedWordIdx = idx;
+      renderWordCaptionEditor();
+      renderPreviewCanvas();
+    });
+    strip.appendChild(chip);
+  });
+  box.appendChild(strip);
+
+  // Selected Word Inspector
+  const sel = words[state.selectedWordIdx];
+  const inspector = document.createElement('div');
+  inspector.className = 'word-inspector';
+
+  const row1 = document.createElement('div');
+  row1.className = 'word-inspector-row';
+
+  const textInput = document.createElement('input');
+  textInput.type = 'text';
+  textInput.value = sel.text;
+  textInput.placeholder = 'Teks kata...';
+  textInput.addEventListener('input', () => {
+    sel.text = textInput.value;
+    sel._edited = true;
+    state.captionEditCount++;
+    const activeChipSpan = strip.children[state.selectedWordIdx]?.querySelector('span');
+    if (activeChipSpan) activeChipSpan.textContent = sel.text || '…';
+    updateCaptionEditBadge();
+    renderPreviewCanvas();
+  });
+
+  const startInput = document.createElement('input');
+  startInput.type = 'number';
+  startInput.className = 'mono';
+  startInput.step = '0.05';
+  startInput.min = '0';
+  startInput.title = 'Waktu mulai (detik)';
+  startInput.value = (sel.startMs / 1000).toFixed(2);
+  startInput.addEventListener('change', () => {
+    sel.startMs = Math.max(0, Math.round(Number(startInput.value) * 1000));
+    if (sel.endMs <= sel.startMs + 40) sel.endMs = sel.startMs + 200;
+    sel._edited = true;
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+  });
+
+  const arrow = document.createElement('span');
+  arrow.className = 'mono muted-text';
+  arrow.textContent = '→';
+
+  const endInput = document.createElement('input');
+  endInput.type = 'number';
+  endInput.className = 'mono';
+  endInput.step = '0.05';
+  endInput.min = '0.05';
+  endInput.title = 'Waktu selesai (detik)';
+  endInput.value = (sel.endMs / 1000).toFixed(2);
+  endInput.addEventListener('change', () => {
+    sel.endMs = Math.max(sel.startMs + 50, Math.round(Number(endInput.value) * 1000));
+    sel._edited = true;
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+  });
+
+  row1.append(textInput, startInput, arrow, endInput);
+
+  const row2 = document.createElement('div');
+  row2.className = 'word-inspector-row';
+
+  // Size stepper (- size +)
+  const baseSize = Number(el('subFontSize').value) || 60;
+  const stepper = document.createElement('div');
+  stepper.className = 'size-stepper';
+  const minusBtn = document.createElement('button');
+  minusBtn.type = 'button';
+  minusBtn.textContent = '−';
+  const sizeVal = document.createElement('span');
+  sizeVal.textContent = sel.fontSize ? `${sel.fontSize}px` : `Auto (${baseSize})`;
+  const plusBtn = document.createElement('button');
+  plusBtn.type = 'button';
+  plusBtn.textContent = '+';
+
+  minusBtn.addEventListener('click', () => {
+    sel.fontSize = Math.max(32, (sel.fontSize || baseSize) - 4);
+    sel._edited = true;
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    renderPreviewCanvas();
+  });
+  plusBtn.addEventListener('click', () => {
+    sel.fontSize = Math.min(120, (sel.fontSize || baseSize) + 4);
+    sel._edited = true;
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    renderPreviewCanvas();
+  });
+  stepper.append(minusBtn, sizeVal, plusBtn);
+
+  // Per-word Font dropdown
+  const fontSel = document.createElement('select');
+  WORD_FONT_OPTIONS.forEach((opt) => {
+    const o = document.createElement('option');
+    o.value = opt.value;
+    o.textContent = opt.label;
+    if ((sel.fontName || '') === opt.value) o.selected = true;
+    fontSel.appendChild(o);
+  });
+  fontSel.addEventListener('change', () => {
+    sel.fontName = fontSel.value || null;
+    sel._edited = true;
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    renderPreviewCanvas();
+  });
+
+  // Per-word Color dropdown
+  const colorSel = document.createElement('select');
+  WORD_COLOR_OPTIONS.forEach((opt) => {
+    const o = document.createElement('option');
+    o.value = opt.value;
+    o.textContent = opt.label;
+    if ((sel.color || '') === opt.value) o.selected = true;
+    colorSel.appendChild(o);
+  });
+  colorSel.addEventListener('change', () => {
+    sel.color = colorSel.value || null;
+    sel._edited = true;
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    renderPreviewCanvas();
+  });
+
+  // Delete word button
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'btn-danger-sm';
+  delBtn.textContent = 'Hapus';
+  delBtn.addEventListener('click', () => {
+    state.customSubtitleWords.splice(state.selectedWordIdx, 1);
+    state.selectedWordIdx = Math.max(0, state.selectedWordIdx - 1);
+    state.captionEditCount++;
+    renderWordCaptionEditor();
+    renderPreviewCanvas();
+  });
+
+  row2.append(stepper, fontSel, colorSel, delBtn);
+  inspector.append(row1, row2);
+  box.appendChild(inspector);
+
+  box.classList.remove('hidden');
+  updateCaptionEditBadge();
+}
+
 async function handleLoadSubEditor() {
   if (state.sourceMode !== 'youtube') {
     showToast('Editor transkrip saat ini khusus untuk sumber YouTube.');
@@ -1234,7 +1707,7 @@ async function handleLoadSubEditor() {
 
   const btn = el('loadSubEditorBtn');
   btn.disabled = true;
-  btn.textContent = 'Loading transcript...';
+  btn.textContent = 'Memuat kata-kata subtitle...';
 
   try {
     const res = await fetch('/api/subtitles/preview', {
@@ -1247,47 +1720,39 @@ async function handleLoadSubEditor() {
         startSec: Number(el('startSec').value) || 0,
         endSec: Number(el('endSec').value) || 35,
         wordsPerLine: Number(el('wordsPerLine').value) || 2,
+        timeOffsetMs: Number(el('subTimeOffsetMs') ? el('subTimeOffsetMs').value : 0) || 0,
       }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Gagal memuat subtitle.');
 
-    if (!data.cues || data.cues.length === 0) {
+    const loadedWords = Array.isArray(data.words) && data.words.length > 0 ? data.words : [];
+    if (loadedWords.length === 0) {
       showToast('Tidak ada dialog pada rentang waktu ini.');
       return;
     }
 
-    state.customSubtitleCues = data.cues.map((c) => ({ ...c }));
-    const box = el('subEditorBox');
-    box.innerHTML = '';
+    state.customSubtitleCues = Array.isArray(data.cues) ? data.cues.map((c) => ({ ...c })) : null;
+    state.customSubtitleWords = loadedWords.map((w) => ({
+      text: w.text,
+      startMs: w.startMs,
+      endMs: w.endMs,
+      fontSize: null,
+      fontName: null,
+      color: null,
+    }));
+    state.selectedWordIdx = 0;
+    state.captionEditCount = 0;
 
-    state.customSubtitleCues.forEach((cue, idx) => {
-      const row = document.createElement('div');
-      row.className = 'cue-row';
-
-      const time = document.createElement('span');
-      time.className = 'cue-time';
-      time.textContent = `${(cue.startMs / 1000).toFixed(1)}s`;
-
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = cue.text;
-      input.addEventListener('input', () => {
-        state.customSubtitleCues[idx].text = input.value;
-      });
-
-      row.append(time, input);
-      box.appendChild(row);
-    });
-
-    box.classList.remove('hidden');
+    renderWordCaptionEditor();
+    renderPreviewCanvas();
     el('clearCustomSubsBtn').classList.remove('hidden');
-    showToast(`${data.cues.length} baris subtitle dimuat.`);
+    showToast(`${loadedWords.length} kata dimuat ke Word-by-Word Caption Editor.`);
   } catch (err) {
     showToast(err.message, 4000);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Load & Edit Transcript Cues';
+    btn.textContent = 'Muat Word-by-Word Caption Editor';
   }
 }
 
@@ -1399,11 +1864,16 @@ function buildCommonPayload() {
       primaryColor: el('subPrimaryColor').value,
       highlightColor: el('subHighlightColor').value,
       popAnimation: el('enablePopSubs').checked,
+      timeOffsetMs: Number(el('subTimeOffsetMs') ? el('subTimeOffsetMs').value : 0) || 0,
     },
     customSubtitleCues: state.customSubtitleCues,
+    customSubtitleWords: state.customSubtitleWords,
     overlayPngBase64: exportTransparentOverlayPng(),
     hookPngBase64: exportHookBannerPng(),
     hookDuration: Number(el('hookDuration').value),
+    floatingWmPngBase64: exportFloatingWatermarkPng(),
+    floatingWmMotion: el('wmMotion') ? el('wmMotion').value : 'static',
+    antiCopyrightGuard: el('enableAntiCopyright') ? el('enableAntiCopyright').checked : false,
     bgmFile: el('bgmSelect').value || null,
     bgmVolume: (Number(el('bgmVolume').value) || 14) / 100,
     enableProgressBar: el('enableProgressBar').checked,
@@ -1800,6 +2270,7 @@ document.querySelectorAll('#caseSwitcher .seg-btn').forEach((btn) => {
     document.querySelectorAll('#caseSwitcher .seg-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     el('subTextCase').value = btn.dataset.case;
+    updateFontLivePreview();
     renderPreviewCanvas();
   });
 });
@@ -1907,8 +2378,13 @@ el('cancelJobBtn').addEventListener('click', async () => {
 
 el('clearCustomSubsBtn').addEventListener('click', () => {
   state.customSubtitleCues = null;
+  state.customSubtitleWords = null;
+  state.selectedWordIdx = -1;
+  state.captionEditCount = 0;
   el('subEditorBox').classList.add('hidden');
   el('clearCustomSubsBtn').classList.add('hidden');
+  updateCaptionEditBadge();
+  renderPreviewCanvas();
   showToast('Menggunakan subtitle otomatis.');
 });
 
@@ -1980,6 +2456,7 @@ el('selectAllClipsBtn').addEventListener('click', () => {
     });
   updateBatchButtonLabel();
   renderBatchClipsEditor();
+  applyClipFilter();
   renderTimeline();
 });
 
@@ -1990,8 +2467,65 @@ el('clearClipsBtn').addEventListener('click', () => {
     .forEach((card) => card.classList.remove('active'));
   updateBatchButtonLabel();
   renderBatchClipsEditor();
+  applyClipFilter();
   renderTimeline();
 });
+
+// Wire Clip Filter Switcher (All / Hot ★8+ / Terpilih)
+document.querySelectorAll('#clipFilterSwitcher .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#clipFilterSwitcher .seg-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.clipFilter = btn.dataset.cfilter || 'all';
+    applyClipFilter();
+  });
+});
+
+// Wire Visual Font Cards, Quick Caption Style Pills & Time Offset Calibration
+document.querySelectorAll('#fontCardsGrid .font-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    el('subFontName').value = card.dataset.font;
+    updateFontLivePreview();
+    renderPreviewCanvas();
+  });
+});
+
+document.querySelectorAll('#captionStylePills .preset-pill').forEach((pill) => {
+  pill.addEventListener('click', () => {
+    el('subBorderMode').value = pill.dataset.bmode;
+    updateFontLivePreview();
+    renderPreviewCanvas();
+  });
+});
+
+if (el('subTimeOffsetMs')) {
+  el('subTimeOffsetMs').addEventListener('input', () => {
+    const val = Number(el('subTimeOffsetMs').value) || 0;
+    el('subTimeOffsetVal').textContent = `${val > 0 ? '+' : ''}${val} ms`;
+  });
+}
+
+if (el('resetTimeOffsetBtn')) {
+  el('resetTimeOffsetBtn').addEventListener('click', () => {
+    el('subTimeOffsetMs').value = 0;
+    el('subTimeOffsetVal').textContent = '0 ms';
+    showToast('Kalibrasi waktu direset ke 0 ms.');
+  });
+}
+
+// Wire Anti-Copyright Sticker Picker & Watermark Motion
+document.querySelectorAll('#wmStickerPicker .sticker-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#wmStickerPicker .sticker-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    el('wmSticker').value = btn.dataset.sticker || '';
+    renderPreviewCanvas();
+  });
+});
+
+if (el('wmMotion')) {
+  el('wmMotion').addEventListener('change', renderPreviewCanvas);
+}
 
 el('manualOffsetPct').addEventListener('input', () => {
   el('manualOffsetVal').textContent = `${el('manualOffsetPct').value}%`;
@@ -2030,8 +2564,14 @@ el('aiProvider').addEventListener('change', () => {
 ].forEach((id) => {
   const node = el(id);
   if (!node) return;
-  node.addEventListener('input', renderPreviewCanvas);
-  node.addEventListener('change', renderPreviewCanvas);
+  node.addEventListener('input', () => {
+    updateFontLivePreview();
+    renderPreviewCanvas();
+  });
+  node.addEventListener('change', () => {
+    updateFontLivePreview();
+    renderPreviewCanvas();
+  });
 });
 
 document.querySelectorAll('.sub-preset').forEach((btn) => {
@@ -2040,6 +2580,7 @@ document.querySelectorAll('.sub-preset').forEach((btn) => {
     btn.classList.add('active');
     el('subPrimaryColor').value = btn.dataset.primary;
     el('subHighlightColor').value = btn.dataset.highlight;
+    updateFontLivePreview();
     renderPreviewCanvas();
   });
 });
@@ -2072,7 +2613,11 @@ loadStorage();
 loadBgmList();
 loadOutputs();
 renderTimeline();
+updateFontLivePreview();
 renderPreviewCanvas();
 if (document.fonts && document.fonts.ready) {
-  document.fonts.ready.then(() => renderPreviewCanvas());
+  document.fonts.ready.then(() => {
+    updateFontLivePreview();
+    renderPreviewCanvas();
+  });
 }

@@ -82,6 +82,9 @@ function renderVerticalClip({
   overlayPngPath = null,
   hookPngPath = null,
   hookDuration = 3.5,
+  floatingWmPath = null,
+  floatingWmMotion = 'static', // 'static' | 'float' | 'bounce'
+  antiCopyrightGuard = false,
   bgmPath = null,
   bgmVolume = 0.14,
   assSubtitlePath = null,
@@ -143,6 +146,7 @@ function renderVerticalClip({
     let nextInputIdx = 1;
     let overlayIdx = null;
     let hookIdx = null;
+    let floatingWmIdx = null;
     let bgmIdx = null;
     const hookDurNum = Math.max(0, Number(hookDuration) || 0);
 
@@ -159,6 +163,11 @@ function renderVerticalClip({
       } else {
         args.push('-i', hookPngPath);
       }
+    }
+
+    if (floatingWmPath && (floatingWmMotion === 'float' || floatingWmMotion === 'bounce')) {
+      floatingWmIdx = nextInputIdx++;
+      args.push('-i', floatingWmPath);
     }
 
     if (bgmPath) {
@@ -403,11 +412,37 @@ function renderVerticalClip({
       current = '[vbase]';
     }
 
-    // 2. Persistent overlay PNG (vignette + watermark)
+    // 1b. Optional Anti-Reused Content Guard (subtle 1.03x micro-zoom + gamma/sat fingerprint, zero audio/sub desync)
+    if (antiCopyrightGuard) {
+      const zW = Math.round((outW * 1.03) / 2) * 2;
+      const zH = Math.round((outH * 1.03) / 2) * 2;
+      filters.push(
+        `${current}scale=${zW}:${zH}:flags=lanczos,crop=${outW}:${outH},eq=gamma=1.02:saturation=1.03[vacg]`
+      );
+      current = '[vacg]';
+    }
+
+    // 2. Persistent overlay PNG (vignette + static watermark)
     if (overlayIdx !== null) {
       filters.push(`[${overlayIdx}:v]scale=${outW}:${outH}[ov]`);
       filters.push(`${current}[ov]overlay=0:0:format=auto[vov]`);
       current = '[vov]';
+    }
+
+    // 2b. Floating / Bouncing Anti-Copyright Watermark PNG (dynamic position via FFmpeg expression)
+    if (floatingWmIdx !== null) {
+      const wmScaleRatio = (outW / 1080).toFixed(4);
+      filters.push(`[${floatingWmIdx}:v]scale=max(2\\,trunc(iw*${wmScaleRatio}/2)*2):-2[fwm]`);
+      if (floatingWmMotion === 'bounce') {
+        filters.push(
+          `${current}[fwm]overlay=x='W*0.05+max(0,W*0.90-w)*abs(mod(t*0.14,2)-1)':y='H*0.12+max(0,H*0.58-h)*abs(mod(t*0.09,2)-1)':format=auto[vfwm]`
+        );
+      } else {
+        filters.push(
+          `${current}[fwm]overlay=x='(W-w)*0.5+(W*0.20)*sin(t*0.75)':y='H*0.13+(H*0.035)*cos(t*1.15)':format=auto[vfwm]`
+        );
+      }
+      current = '[vfwm]';
     }
 
     // 3. Hook Banner PNG (optional 3-4s auto fade-out or full clip)

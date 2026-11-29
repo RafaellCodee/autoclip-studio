@@ -246,6 +246,7 @@ const server = http.createServer(async (req, res) => {
         clipStartSec: Number(body.startSec) || 0,
         clipEndSec: Number(body.endSec) || 35,
         wordsPerLine: Number(body.wordsPerLine) || 3,
+        timeOffsetMs: Number(body.timeOffsetMs) || 0,
       });
       return sendJson(res, 200, extracted);
     }

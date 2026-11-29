@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AutoClip — Studio Editor Video Otomatis</title>
-  <link rel="stylesheet" href="/styles.css?v=10">
+  <link rel="stylesheet" href="/styles.css?v=11">
 </head>
 <body>
   <!-- TOP HEADER BAR -->
@@ -103,8 +103,16 @@
               <!-- Saran Klip Otomatis -->
               <div id="suggestedSection" class="suggested-block hidden">
                 <div class="section-bar">
-                  <strong>Rekomendasi Momen Menarik (Klik pilih 1 / banyak):</strong>
+                  <div>
+                    <strong>Rekomendasi Momen Menarik</strong>
+                    <span id="clipStatsSummary" class="clip-stats-pill mono">0 ditemukan</span>
+                  </div>
                   <div class="inline-tools">
+                    <div class="segmented seg-mini" id="clipFilterSwitcher">
+                      <button type="button" class="seg-btn active" data-cfilter="all">Semua</button>
+                      <button type="button" class="seg-btn" data-cfilter="hot">Hot ★8+</button>
+                      <button type="button" class="seg-btn" data-cfilter="selected">Terpilih</button>
+                    </div>
                     <button type="button" id="selectAllClipsBtn" class="btn-inline">Pilih Semua</button>
                     <button type="button" id="clearClipsBtn" class="btn-inline">Reset</button>
                   </div>
@@ -453,13 +461,78 @@
                   </div>
 
                   <label class="field">
-                    <span>Latar Teks</span>
+                    <span>Latar / Gaya Caption</span>
                     <select id="subBorderMode">
                       <option value="outline" selected>Garis Tepi Hitam</option>
-                      <option value="box">Kotak Gelap</option>
+                      <option value="plain">Plain White (Bersih)</option>
                       <option value="glow">Efek Cahaya (Glow)</option>
+                      <option value="subtract">Subtract (Kontras Tinggi)</option>
+                      <option value="box">Kotak Gelap</option>
                     </select>
                   </label>
+                </div>
+
+                <!-- Visual Font Picker & Live Preview (ala SOCL Visuals) -->
+                <div class="sub-panel">
+                  <div class="section-bar" style="margin-bottom:8px;">
+                    <div class="sub-panel-title" style="margin:0;">Font Caption (Burn) &amp; Gaya Cepat</div>
+                    <div class="preset-bar" id="captionStylePills">
+                      <button type="button" class="preset-pill" data-bmode="plain">Plain White</button>
+                      <button type="button" class="preset-pill active" data-bmode="outline">Outline</button>
+                      <button type="button" class="preset-pill" data-bmode="glow">Glow</button>
+                      <button type="button" class="preset-pill" data-bmode="subtract">Subtract</button>
+                      <button type="button" class="preset-pill" data-bmode="box">Box</button>
+                    </div>
+                  </div>
+                  <div id="fontCardsGrid" class="font-cards-grid">
+                    <button type="button" class="font-card active" data-font="Montserrat ExtraBold">
+                      <span class="fc-sample" style="font-family:'Montserrat ExtraBold',sans-serif;">Montserrat</span>
+                      <small>BOLD CLEAN</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Poppins ExtraBold">
+                      <span class="fc-sample" style="font-family:'Poppins ExtraBold',sans-serif;">Poppins</span>
+                      <small>MODERN ROUND</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Plus Jakarta Sans">
+                      <span class="fc-sample" style="font-family:'Plus Jakarta Sans',sans-serif;">Jakarta</span>
+                      <small>EDITORIAL</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Anton">
+                      <span class="fc-sample" style="font-family:'Anton',sans-serif;">Anton</span>
+                      <small>IMPACT COND</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Bebas Neue">
+                      <span class="fc-sample" style="font-family:'Bebas Neue',sans-serif;">Bebas Neue</span>
+                      <small>TALL NARROW</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Oswald">
+                      <span class="fc-sample" style="font-family:'Oswald',sans-serif;">Oswald</span>
+                      <small>NEWS COND</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Bangers">
+                      <span class="fc-sample" style="font-family:'Bangers',sans-serif;">Bangers</span>
+                      <small>COMIC POP</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Space Grotesk">
+                      <span class="fc-sample" style="font-family:'Space Grotesk',sans-serif;">Space</span>
+                      <small>TECH STUDIO</small>
+                    </button>
+                    <button type="button" class="font-card" data-font="Playfair Display">
+                      <span class="fc-sample" style="font-family:'Playfair Display',serif;font-style:italic;">Playfair</span>
+                      <small>SERIF ITALIC</small>
+                    </button>
+                  </div>
+                  <div class="font-live-stage" id="fontLivePreview">Contoh Caption</div>
+
+                  <!-- Kalibrasi Waktu Caption (ms) -->
+                  <div class="field" style="margin-top:10px;">
+                    <div class="field-top-row">
+                      <span>Kalibrasi Waktu Caption: <strong id="subTimeOffsetVal" class="mono">0 ms</strong></span>
+                      <button type="button" id="resetTimeOffsetBtn" class="btn-inline">Reset 0 ms</button>
+                    </div>
+                    <input type="range" id="subTimeOffsetMs" min="-600" max="600" step="25" value="0">
+                    <span class="muted-text">Geser ke kanan (+) jika teks mendahului suara, ke kiri (-) jika ketinggalan. Berlaku di editor &amp; hasil render.</span>
+                  </div>
                 </div>
 
                 <div class="grid-2" style="margin-top:10px;">
@@ -497,7 +570,8 @@
 
                 <div class="sub-panel">
                   <div class="sub-editor-bar" style="margin-top:0;">
-                    <button type="button" id="loadSubEditorBtn" class="btn btn-secondary">Muat &amp; Edit Teks Subtitle</button>
+                    <button type="button" id="loadSubEditorBtn" class="btn btn-secondary">Muat Word-by-Word Caption Editor</button>
+                    <span id="captionEditCountBadge" class="clip-stats-pill mono hidden">0 edit</span>
                     <button type="button" id="clearCustomSubsBtn" class="btn-inline hidden">Kembali ke Otomatis</button>
                   </div>
                   <div id="subEditorBox" class="sub-editor-box hidden"></div>
@@ -613,6 +687,37 @@
                     <span>Opacity 2: <strong id="wmOpacity2Val" class="mono">60%</strong></span>
                     <input type="range" id="wmOpacity2" min="15" max="100" value="60">
                   </label>
+                </div>
+
+                <!-- Watermark Anti-Copyright: Stiker Emoji + Motion + Guard -->
+                <div class="anti-cr-box">
+                  <div class="sub-panel-title" style="margin-bottom:6px;">Watermark Anti-Copyright &amp; Stiker Emoji</div>
+                  <input type="hidden" id="wmSticker" value="">
+                  <div class="sticker-bar" id="wmStickerPicker">
+                    <button type="button" class="sticker-btn active" data-sticker="">Tanpa</button>
+                    <button type="button" class="sticker-btn" data-sticker="👽">👽</button>
+                    <button type="button" class="sticker-btn" data-sticker="🔥">🔥</button>
+                    <button type="button" class="sticker-btn" data-sticker="⚡">⚡</button>
+                    <button type="button" class="sticker-btn" data-sticker="🎬">🎬</button>
+                    <button type="button" class="sticker-btn" data-sticker="😂">😂</button>
+                    <button type="button" class="sticker-btn" data-sticker="💀">💀</button>
+                    <button type="button" class="sticker-btn" data-sticker="👑">👑</button>
+                    <button type="button" class="sticker-btn" data-sticker="⭐">⭐</button>
+                  </div>
+                  <div class="grid-2" style="margin-top:8px;">
+                    <label class="field" style="margin-top:0;">
+                      <span>Gerak Watermark (Anti-Crop / Reupload)</span>
+                      <select id="wmMotion">
+                        <option value="static" selected>Statis (Diam di Posisi)</option>
+                        <option value="float">Melayang Halus (Float Anti-Crop)</option>
+                        <option value="bounce">Pantul Bouncing (Anti-Reupload)</option>
+                      </select>
+                    </label>
+                    <label class="check-row" style="margin-top:18px;">
+                      <input type="checkbox" id="enableAntiCopyright">
+                      <span>Anti-Reused Guard (Micro-Zoom 1.03x)</span>
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -763,6 +868,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=15"></script>
+  <script src="/app.js?v=16"></script>
 </body>
 </html>

@@ -322,24 +322,37 @@ function snapClipToSentences({
 }
 
 /**
- * Extract editable phrase cues + plain transcript text for a clip range (for UI subtitle editor & AI hook).
+ * Extract editable phrase cues, word-level tokens + plain transcript text for a clip range
+ * (for UI word-by-word caption editor & AI hook).
  */
-function extractEditableCues({ subtitleFile, format, clipStartSec, clipEndSec, wordsPerLine = 3 }) {
+function extractEditableCues({
+  subtitleFile,
+  format,
+  clipStartSec,
+  clipEndSec,
+  wordsPerLine = 3,
+  timeOffsetMs = 0,
+}) {
   if (!subtitleFile || !fs.existsSync(subtitleFile)) {
-    return { cues: [], transcript: '' };
+    return { cues: [], words: [], transcript: '' };
   }
   const clipStartMs = Math.round(clipStartSec * 1000);
   const clipEndMs = Math.round(clipEndSec * 1000);
+  const offset = Math.max(-2000, Math.min(2000, Number(timeOffsetMs) || 0));
 
   const rawWords =
     format === 'json3'
       ? parseJson3Words(subtitleFile, clipStartMs, clipEndMs)
       : parseVttWords(subtitleFile, clipStartMs, clipEndMs);
 
-  const words = normalizeWords(rawWords);
-  if (!words.length) return { cues: [], transcript: '' };
+  const words = normalizeWords(rawWords).map((w) => ({
+    text: w.text,
+    startMs: Math.max(0, Math.round(w.startMs + offset)),
+    endMs: Math.max(20, Math.round(w.endMs + offset)),
+  }));
+  if (!words.length) return { cues: [], words: [], transcript: '' };
 
-  const groups = groupWordsIntoPhrases(words, Math.max(2, Math.min(5, Number(wordsPerLine) || 3)));
+  const groups = groupWordsIntoPhrases(words, Math.max(1, Math.min(5, Number(wordsPerLine) || 3)));
   const cues = groups.map((g) => ({
     startMs: Math.round(g[0].startMs),
     endMs: Math.round(g[g.length - 1].endMs),
@@ -347,7 +360,37 @@ function extractEditableCues({ subtitleFile, format, clipStartSec, clipEndSec, w
   }));
 
   const transcript = words.map((w) => w.text).join(' ');
-  return { cues, transcript };
+  return { cues, words, transcript };
+}
+
+/**
+ * Normalize user-edited word tokens [{ text, startMs, endMs, fontSize?, fontName?, color? }]
+ * preserving per-word styling overrides from the interactive Word-by-Word Caption Editor.
+ */
+function normalizeCustomWords(customWords) {
+  const cleaned = [];
+  for (const w of customWords) {
+    const text = String(w.text || '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const startMs = Math.max(0, Number(w.startMs) || 0);
+    const endMs = Math.max(startMs + 60, Number(w.endMs) || startMs + 320);
+    cleaned.push({
+      text,
+      startMs,
+      endMs,
+      fontSize: w.fontSize ? Number(w.fontSize) : null,
+      fontName: w.fontName ? String(w.fontName) : null,
+      color: w.color ? String(w.color) : null,
+    });
+  }
+  cleaned.sort((a, b) => a.startMs - b.startMs);
+  for (let i = 0; i < cleaned.length; i++) {
+    const next = cleaned[i + 1];
+    if (next && cleaned[i].endMs > next.startMs) {
+      cleaned[i].endMs = Math.max(cleaned[i].startMs + 40, next.startMs);
+    }
+  }
+  return cleaned;
 }
 
 /**
@@ -396,6 +439,7 @@ function generateAssSubtitle({
   subtitleFile,
   format,
   customCues = null,
+  customWords = null,
   outputAssPath,
   clipStartSec,
   clipEndSec,
@@ -404,9 +448,12 @@ function generateAssSubtitle({
 }) {
   const clipStartMs = Math.round(clipStartSec * 1000);
   const clipEndMs = Math.round(clipEndSec * 1000);
+  const timeOffsetMs = Math.max(-2000, Math.min(2000, Number(style.timeOffsetMs) || 0));
 
   let words;
-  if (Array.isArray(customCues) && customCues.length > 0) {
+  if (Array.isArray(customWords) && customWords.length > 0) {
+    words = normalizeCustomWords(customWords);
+  } else if (Array.isArray(customCues) && customCues.length > 0) {
     words = expandCustomCuesToWords(customCues);
   } else {
     const rawWords =
@@ -414,6 +461,16 @@ function generateAssSubtitle({
         ? parseJson3Words(subtitleFile, clipStartMs, clipEndMs)
         : parseVttWords(subtitleFile, clipStartMs, clipEndMs);
     words = normalizeWords(rawWords);
+  }
+
+  if (timeOffsetMs !== 0) {
+    words = words
+      .map((w) => ({
+        ...w,
+        startMs: Math.max(0, w.startMs + timeOffsetMs),
+        endMs: Math.max(40, w.endMs + timeOffsetMs),
+      }))
+      .filter((w) => w.endMs > w.startMs + 20);
   }
 
   if (words.length === 0) {
@@ -462,16 +519,37 @@ function generateAssSubtitle({
   const marginV = Math.round((rawMarginV / 1920) * playResY);
 
   const popAnimation = style.popAnimation !== false;
-  const borderMode = style.borderMode || 'outline'; // 'outline' | 'box' | 'glow'
+  const borderMode = style.borderMode || 'outline'; // 'outline' | 'box' | 'glow' | 'plain' | 'subtract'
   const wordsPerLine = Math.max(1, Math.min(5, Number(style.wordsPerLine) || 3));
 
-  const primaryAss = hexToAssColor(primaryHex);
-  const highlightAss = hexToAssColor(highlightHex);
-  const outlineAss = hexToAssColor(outlineHex);
-  const shadowAss = borderMode === 'box' ? hexToAssColor('#000000', '50') : hexToAssColor('#000000', '64');
-  const assBorderStyle = borderMode === 'box' ? 3 : 1;
-  const assOutline = borderMode === 'box' ? 14 : borderMode === 'glow' ? 7 : 5;
-  const assShadow = borderMode === 'box' ? 0 : borderMode === 'glow' ? 0 : 4;
+  const primaryAss = borderMode === 'subtract' ? hexToAssColor('#111111') : hexToAssColor(primaryHex);
+  const highlightAss = borderMode === 'subtract' ? hexToAssColor('#000000') : hexToAssColor(highlightHex);
+  const outlineAss = borderMode === 'subtract' ? hexToAssColor('#FFFFFF') : hexToAssColor(outlineHex);
+  const shadowAss =
+    borderMode === 'box'
+      ? hexToAssColor('#000000', '50')
+      : borderMode === 'subtract'
+        ? hexToAssColor(highlightHex, '18')
+        : borderMode === 'plain'
+          ? hexToAssColor('#000000', '88')
+          : hexToAssColor('#000000', '64');
+  const assBorderStyle = borderMode === 'box' || borderMode === 'subtract' ? 3 : 1;
+  const assOutline =
+    borderMode === 'box'
+      ? 14
+      : borderMode === 'subtract'
+        ? 12
+        : borderMode === 'glow'
+          ? 7
+          : borderMode === 'plain'
+            ? 1.5
+            : 5;
+  const assShadow =
+    borderMode === 'box' || borderMode === 'glow' || borderMode === 'subtract'
+      ? 0
+      : borderMode === 'plain'
+        ? 2
+        : 4;
 
   const header = [
     '[Script Info]',
@@ -483,7 +561,7 @@ function generateAssSubtitle({
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Default,${fontName},${fontSize},${primaryAss},${highlightAss},${borderMode === 'box' ? shadowAss : outlineAss},${shadowAss},-1,0,0,0,100,100,0,0,${assBorderStyle},${assOutline},${assShadow},2,80,80,${marginV},1`,
+    `Style: Default,${fontName},${fontSize},${primaryAss},${highlightAss},${borderMode === 'box' || borderMode === 'subtract' ? shadowAss : outlineAss},${shadowAss},-1,0,0,0,100,100,0,0,${assBorderStyle},${assOutline},${assShadow},2,80,80,${marginV},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -537,11 +615,25 @@ function generateAssSubtitle({
         group
           .map((w, idx) => {
             const clean = escapeAssText(formatWordCase(w.text, textCase));
+            const customSizeTag = w.fontSize ? `\\fs${Math.max(24, Math.min(130, Math.round(w.fontSize)))}` : '';
+            const customSizeReset = w.fontSize ? `\\fs${fontSize}` : '';
+            const customFontFamily = w.fontName ? resolveBundledFont(w.fontName, fontName) : null;
+            const customFontTag = customFontFamily ? `\\fn${customFontFamily}${w.fontName === 'Playfair Display' ? '\\i1' : '\\i0'}` : '';
+            const customFontReset = customFontFamily ? `\\fn${fontName}\\i0` : '';
+            const customColorTag = w.color ? `\\c${hexToAssColor(w.color)}` : '';
+
             if (idx === activeIdx) {
+              const effColor = customColorTag || `\\c${highlightAss}`;
+              const effFontOpen = customFontTag || fontOpen;
+              const effFontClose = customFontReset || fontClose;
               if (popAnimation) {
-                return `{\\c${highlightAss}${fontOpen}${glowTag}\\fscx${scaleBurst}\\fscy${scaleBurst}\\t(0,85,\\fscx${scaleActive}\\fscy${scaleActive})}${clean}{\\c${primaryAss}${fontClose}\\blur0\\fscx100\\fscy100}`;
+                return `{${effColor}${effFontOpen}${customSizeTag}${glowTag}\\fscx${scaleBurst}\\fscy${scaleBurst}\\t(0,85,\\fscx${scaleActive}\\fscy${scaleActive})}${clean}{\\c${primaryAss}${effFontClose}${customSizeReset}\\blur0\\fscx100\\fscy100}`;
               }
-              return `{\\c${highlightAss}${fontOpen}${glowTag}\\fscx${scaleActive}\\fscy${scaleActive}}${clean}{\\c${primaryAss}${fontClose}\\blur0\\fscx100\\fscy100}`;
+              return `{${effColor}${effFontOpen}${customSizeTag}${glowTag}\\fscx${scaleActive}\\fscy${scaleActive}}${clean}{\\c${primaryAss}${effFontClose}${customSizeReset}\\blur0\\fscx100\\fscy100}`;
+            }
+
+            if (customSizeTag || customFontTag || customColorTag) {
+              return `{${customColorTag}${customFontTag}${customSizeTag}}${clean}{\\c${primaryAss}${customFontReset}${customSizeReset}}`;
             }
             return clean;
           })

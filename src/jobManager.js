@@ -301,9 +301,13 @@ class JobManager {
       subLang = 'id',
       subStyle = {},
       customSubtitleCues = null,
+      customSubtitleWords = null,
       overlayPngBase64 = null,
       hookPngBase64 = null,
       hookDuration = 3.5,
+      floatingWmPngBase64 = null,
+      floatingWmMotion = 'static',
+      antiCopyrightGuard = false,
       bgmFile = null,
       bgmVolume = 0.14,
       videoLook = 'crisp',
@@ -402,6 +406,18 @@ class JobManager {
         this.patchJob(job, {}, 'Hook banner PNG disimpan.');
       }
 
+      let floatingWmPath = null;
+      if (
+        floatingWmPngBase64 &&
+        typeof floatingWmPngBase64 === 'string' &&
+        (floatingWmMotion === 'float' || floatingWmMotion === 'bounce')
+      ) {
+        const rawFwm = floatingWmPngBase64.replace(/^data:image\/png;base64,/, '');
+        floatingWmPath = path.join(workDir, 'floating_wm.png');
+        fs.writeFileSync(floatingWmPath, Buffer.from(rawFwm, 'base64'));
+        this.patchJob(job, {}, `Watermark anti-copyright (${floatingWmMotion}) siap.`);
+      }
+
       const effectiveSubStyle = {
         ...subStyle,
         aspectRatio,
@@ -409,12 +425,14 @@ class JobManager {
       };
 
       let assSubtitlePath = null;
+      const hasCustomWords = Array.isArray(customSubtitleWords) && customSubtitleWords.length > 0;
       const hasCustomCues = Array.isArray(customSubtitleCues) && customSubtitleCues.length > 0;
 
-      if (enableSubs && hasCustomCues) {
+      if (enableSubs && (hasCustomWords || hasCustomCues)) {
         const outAss = path.join(workDir, 'subs.ass');
         const built = generateAssSubtitle({
-          customCues: customSubtitleCues,
+          customWords: hasCustomWords ? customSubtitleWords : null,
+          customCues: hasCustomWords ? null : customSubtitleCues,
           outputAssPath: outAss,
           clipStartSec: start,
           clipEndSec: end,
@@ -423,7 +441,7 @@ class JobManager {
         });
         if (built.path && built.count > 0) {
           assSubtitlePath = built.path;
-          this.patchJob(job, { progress: 52 }, `Subtitle hasil editan manual siap (${built.count} baris).`);
+          this.patchJob(job, { progress: 52 }, `Subtitle hasil Caption Editor siap (${built.count} baris).`);
         }
       } else if (enableSubs && sub && sub.path) {
         const outAss = path.join(workDir, 'subs.ass');
@@ -564,6 +582,9 @@ class JobManager {
         overlayPngPath,
         hookPngPath,
         hookDuration,
+        floatingWmPath,
+        floatingWmMotion,
+        antiCopyrightGuard: Boolean(antiCopyrightGuard),
         bgmPath,
         bgmVolume,
         assSubtitlePath,
@@ -622,6 +643,9 @@ class JobManager {
       overlayPngBase64 = null,
       hookPngBase64 = null,
       hookDuration = 3.5,
+      floatingWmPngBase64 = null,
+      floatingWmMotion = 'static',
+      antiCopyrightGuard = false,
       bgmFile = null,
       bgmVolume = 0.14,
       videoLook = 'crisp',
@@ -747,6 +771,17 @@ class JobManager {
         const rawHook = hookPngBase64.replace(/^data:image\/png;base64,/, '');
         hookPngPath = path.join(workDir, 'hook.png');
         fs.writeFileSync(hookPngPath, Buffer.from(rawHook, 'base64'));
+      }
+
+      let floatingWmPath = null;
+      if (
+        floatingWmPngBase64 &&
+        typeof floatingWmPngBase64 === 'string' &&
+        (floatingWmMotion === 'float' || floatingWmMotion === 'bounce')
+      ) {
+        const rawFwm = floatingWmPngBase64.replace(/^data:image\/png;base64,/, '');
+        floatingWmPath = path.join(workDir, 'floating_wm.png');
+        fs.writeFileSync(floatingWmPath, Buffer.from(rawFwm, 'base64'));
       }
 
       // 3. Download subtitles ONCE first (so Smart-Cut can snap timestamps BEFORE downloading video sections!)
@@ -967,6 +1002,9 @@ class JobManager {
           overlayPngPath: clipOverlayPath,
           hookPngPath: clipHookPath,
           hookDuration,
+          floatingWmPath,
+          floatingWmMotion,
+          antiCopyrightGuard: Boolean(antiCopyrightGuard),
           bgmPath,
           bgmVolume,
           assSubtitlePath,

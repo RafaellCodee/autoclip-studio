@@ -1309,3 +1309,243 @@ input[type="range"] {
 .hidden {
   display: none !important;
 }
+
+/* === SOCL-Inspired Upgrades (Neobrutalism Consistent) === */
+.clip-stats-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: var(--pop-yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+}
+
+.seg-mini .seg-btn {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+.font-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .font-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.font-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 6px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.08s, background-color 0.1s;
+}
+
+.font-card:hover {
+  background: var(--surface-hover);
+  transform: translate(-1px, -1px);
+}
+
+.font-card.active {
+  background: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.font-card .fc-sample {
+  font-size: 1rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.font-card small {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.font-live-stage {
+  margin-top: 10px;
+  padding: 14px 12px;
+  background: #111111;
+  color: #ffffff;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Interactive Word-by-Word Caption Editor */
+.word-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.word-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 4px 10px;
+  background: #141414;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.word-chip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  background: #222222;
+  color: #ffffff;
+  border: 2px solid #444444;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  transition: transform 0.08s, border-color 0.1s;
+}
+
+.word-chip:hover {
+  border-color: var(--pop-yellow);
+}
+
+.word-chip.active {
+  background: var(--accent);
+  color: var(--ink);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.word-chip.edited::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pop-pink);
+}
+
+.word-chip small {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  opacity: 0.78;
+}
+
+.word-inspector {
+  margin-top: 8px;
+  padding: 10px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.word-inspector-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.word-inspector-row input[type="text"] {
+  flex: 1 1 130px;
+  min-width: 110px;
+}
+
+.word-inspector-row input[type="number"] {
+  width: 76px;
+}
+
+.word-inspector-row select {
+  width: auto;
+  min-width: 115px;
+}
+
+.size-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.size-stepper button {
+  border: 0;
+  background: var(--pop-yellow);
+  color: var(--ink);
+  font-weight: 900;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.size-stepper span {
+  padding: 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+/* Anti-Copyright Watermark Box */
+.anti-cr-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--ink);
+}
+
+.sticker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sticker-btn {
+  padding: 5px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sticker-btn:first-child {
+  font-size: 0.74rem;
+  font-family: var(--font-display);
+}
+
+.sticker-btn.active {
+  background: var(--accent);
+  box-shadow: var(--shadow-md);
+}
