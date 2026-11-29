@@ -14,3 +14,8 @@ bgm/
 .env
 .DS_Store
 Thumbs.db
+android-launcher/.gradle/
+android-launcher/build/
+android-launcher/app/build/
+android-launcher/local.properties
+*.apk

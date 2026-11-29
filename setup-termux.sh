@@ -18,11 +18,39 @@ if [ ! -f fonts/PlayfairDisplay-BoldItalic.ttf ]; then
   curl -L -sS "https://github.com/google/fonts/raw/main/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf" -o fonts/PlayfairDisplay-BoldItalic.ttf || true
 fi
 
+echo "=== Mengonfigurasi Termux Background Launcher (untuk APK AutoClip) ==="
+PROJECT_DIR="$(pwd)"
+mkdir -p "$HOME/.termux"
+TERMUX_PROPS="$HOME/.termux/termux.properties"
+touch "$TERMUX_PROPS"
+if grep -qE "^#?\s*allow-external-apps" "$TERMUX_PROPS"; then
+  sed -i 's/^#\?\s*allow-external-apps.*/allow-external-apps = true/' "$TERMUX_PROPS"
+else
+  echo "allow-external-apps = true" >> "$TERMUX_PROPS"
+fi
+
+cat > "$HOME/.termux/autoclip-start.sh" <<EOF
+#!/data/data/com.termux/files/usr/bin/bash
+if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+  exit 0
+fi
+termux-wake-lock >/dev/null 2>&1 || true
+cd "$PROJECT_DIR" || exit 1
+nohup node server.js > "\$HOME/.termux/autoclip-server.log" 2>&1 &
+EOF
+
+cat > "$HOME/.termux/autoclip-stop.sh" <<EOF
+#!/data/data/com.termux/files/usr/bin/bash
+pkill -f "node server.js" >/dev/null 2>&1 || true
+termux-wake-unlock >/dev/null 2>&1 || true
+EOF
+
+chmod +x "$HOME/.termux/autoclip-start.sh" "$HOME/.termux/autoclip-stop.sh"
+termux-reload-settings >/dev/null 2>&1 || true
+
 echo ""
 echo "Setup selesai! Untuk menjalankan aplikasi:"
-echo "  npm start"
-echo ""
-echo "Lalu buka Chrome di HP Anda ke:"
-echo "  http://localhost:3000"
+echo "  - Lewat APK AutoClip Launcher: langsung buka aplikasinya (Termux otomatis jalan di background)"
+echo "  - Atau manual di Termux: npm start -> buka http://localhost:3000"
 echo ""
 echo "Tips: jalankan 'termux-setup-storage' jika ingin menyalin hasil MP4 ke galeri HP."
