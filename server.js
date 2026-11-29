@@ -17,6 +17,13 @@ const FONTS_DIR = path.join(__dirname, 'fonts');
 
 const jobs = new JobManager(__dirname);
 
+let cachedEnvHealth = null;
+checkEnvironment()
+  .then((env) => {
+    cachedEnvHealth = env;
+  })
+  .catch(() => {});
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -126,10 +133,17 @@ const server = http.createServer(async (req, res) => {
     const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = parsed.pathname;
 
-    // 1. Environment status
+    // 1. Environment status (instant cached response so Android Launcher health poll never times out)
     if (req.method === 'GET' && pathname === '/api/health') {
-      const env = await checkEnvironment();
-      return sendJson(res, 200, env);
+      if (cachedEnvHealth) {
+        return sendJson(res, 200, cachedEnvHealth);
+      }
+      checkEnvironment()
+        .then((env) => {
+          cachedEnvHealth = env;
+        })
+        .catch(() => {});
+      return sendJson(res, 200, { ok: true, status: 'ready' });
     }
 
     // 2. Inspect YouTube URL

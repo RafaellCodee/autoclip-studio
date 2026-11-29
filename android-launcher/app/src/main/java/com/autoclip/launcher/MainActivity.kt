@@ -341,8 +341,8 @@ class MainActivity : AppCompatActivity() {
     private fun isServerHealthy(): Boolean {
         return try {
             val conn = (URL(HEALTH_URL).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 900
-                readTimeout = 900
+                connectTimeout = 2500
+                readTimeout = 2500
                 requestMethod = "GET"
             }
             val code = conn.responseCode
