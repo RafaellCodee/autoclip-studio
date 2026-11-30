@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AutoClip — Studio Editor Video Otomatis</title>
-  <link rel="stylesheet" href="/styles.css?v=11">
+  <link rel="stylesheet" href="/styles.css?v=12">
 </head>
 <body>
   <!-- TOP HEADER BAR -->
@@ -76,7 +76,7 @@
                   <input
                     type="url"
                     id="ytUrl"
-                    placeholder="Tempel link YouTube di sini (contoh: https://youtu.be/...)"
+                    placeholder="Tempel link YouTube, TikTok, IG Reels, atau FB di sini..."
                     autocomplete="off"
                   >
                   <button type="button" id="inspectBtn" class="btn btn-accent">Cari Momen</button>
@@ -98,6 +98,23 @@
                   <strong id="localUploadTitle">Ketuk untuk pilih video (.mp4) dari Galeri HP</strong>
                   <span id="localUploadMeta">Langsung diproses tanpa makan banyak RAM</span>
                 </label>
+              </div>
+
+              <!-- Galeri Template 1-Klik per Niche (ala ClippingHunter) -->
+              <div class="sub-panel">
+                <div class="section-bar" style="margin-bottom:8px;">
+                  <div class="sub-panel-title" style="margin:0;">Template 1-Klik per Niche</div>
+                  <div class="preset-bar" id="nicheFilterBar">
+                    <button type="button" class="preset-pill active" data-niche="all">Semua</button>
+                    <button type="button" class="preset-pill" data-niche="podcast">Podcast</button>
+                    <button type="button" class="preset-pill" data-niche="motivasi">Motivasi</button>
+                    <button type="button" class="preset-pill" data-niche="gaming">Gaming</button>
+                    <button type="button" class="preset-pill" data-niche="berita">Berita</button>
+                    <button type="button" class="preset-pill" data-niche="kajian">Kajian</button>
+                    <button type="button" class="preset-pill" data-niche="jualan">Jualan</button>
+                  </div>
+                </div>
+                <div id="nicheTemplateGrid" class="template-grid"></div>
               </div>
 
               <!-- Saran Klip Otomatis -->
@@ -198,9 +215,11 @@
                 </div>
                 <input type="hidden" id="aspectRatio" value="9:16">
                 <div class="segmented" id="aspectSwitcher">
-                  <button type="button" class="seg-btn active" data-aspect="9:16">9:16 Vertikal</button>
+                  <button type="button" class="seg-btn active" data-aspect="9:16">9:16</button>
+                  <button type="button" class="seg-btn" data-aspect="4:5">4:5 Feed</button>
                   <button type="button" class="seg-btn" data-aspect="2:3">2:3 Game</button>
-                  <button type="button" class="seg-btn" data-aspect="1:1">1:1 Kotak</button>
+                  <button type="button" class="seg-btn" data-aspect="1:1">1:1</button>
+                  <button type="button" class="seg-btn" data-aspect="16:9">16:9</button>
                 </div>
               </div>
 
@@ -367,6 +386,12 @@
               </div>
 
               <div id="subsOptions">
+                <!-- Galeri Preset Gaya Caption 1-Klik (ala ClippingHunter) -->
+                <div class="sub-panel" style="margin-top:0;margin-bottom:10px;">
+                  <div class="sub-panel-title">Galeri Preset Gaya Caption (1-Klik)</div>
+                  <div id="captionPresetGallery" class="caption-preset-grid"></div>
+                </div>
+
                 <!-- Warna Highlight 1-Klik -->
                 <div class="field" style="margin-top:0;">
                   <span>Warna Highlight Subtitle (1-Klik)</span>
@@ -600,6 +625,10 @@
                   <span>Gaya Tampilan Judul</span>
                   <select id="titleCardStyle">
                     <option value="acid-tag" selected>Label Hijau + Teks Tebal</option>
+                    <option value="black-white">Hitam di Putih (Viral)</option>
+                    <option value="yellow-hi">Kuning Stabilo</option>
+                    <option value="news-bar">Judul Berita (Breaking)</option>
+                    <option value="neon-glow">Neon Glow</option>
                     <option value="pill">Kapsul Warna di Atas</option>
                     <option value="editorial">Teks Miring Estetik</option>
                     <option value="boxed">Kotak Gelap</option>
@@ -607,6 +636,9 @@
                   </select>
                 </label>
               </div>
+
+              <!-- Galeri Gaya Judul/Hook Visual 1-Klik -->
+              <div id="hookStyleGallery" class="hook-style-grid"></div>
 
               <div class="grid-2">
                 <label class="field">
@@ -758,6 +790,21 @@
                     <span>Perjelas &amp; Ratakan Suara Bicara</span>
                   </label>
                 </div>
+
+                <!-- Efek Suara Otomatis (Auto SFX) -->
+                <div class="field" style="margin-top:10px;padding-top:10px;border-top:2px dashed var(--ink);">
+                  <div class="field-top-row">
+                    <span>Efek Suara Otomatis (Auto SFX — Pop / Hook Accent)</span>
+                  </div>
+                  <input type="hidden" id="sfxLevel" value="off">
+                  <div class="segmented seg-full" id="sfxLevelSwitcher">
+                    <button type="button" class="seg-btn active" data-sfx="off">Mati</button>
+                    <button type="button" class="seg-btn" data-sfx="low">Sedikit</button>
+                    <button type="button" class="seg-btn" data-sfx="medium">Sedang</button>
+                    <button type="button" class="seg-btn" data-sfx="high">Banyak</button>
+                  </div>
+                  <span class="muted-text">Otomatis menambahkan aksen suara pop halus saat hook muncul &amp; pergantian momen.</span>
+                </div>
               </div>
 
               <!-- AI Helper -->
@@ -787,6 +834,10 @@
                   Buat Judul, Hook &amp; Caption dengan AI
                 </button>
                 <div id="aiResultBox" class="hidden" style="margin-top:10px;">
+                  <div class="field" style="margin-top:0;">
+                    <span>Pilih Variasi Judul / Hook (Klik untuk pakai di video)</span>
+                    <div id="aiHookOptionsList" class="ai-hook-options"></div>
+                  </div>
                   <label class="field">
                     <span>Kalimat Pembuka (Hook)</span>
                     <input type="text" id="aiOpeningHookOut" readonly>
@@ -850,14 +901,22 @@
         </div>
       </div>
 
-      <!-- KOTAK PROGRES RENDER -->
+      <!-- KOTAK PROGRES RENDER (5-STEP PIPELINE + ETA) -->
       <div id="jobBox" class="panel-box telemetry-box hidden">
         <div class="telemetry-head">
           <div>
             <strong id="jobStage">Menyiapkan proses...</strong>
             <span id="jobPct" class="mono badge-pct">0%</span>
+            <span id="jobEta" class="mono muted-text" style="margin-left:6px;"></span>
           </div>
           <button type="button" id="cancelJobBtn" class="btn-danger-sm">Batalkan</button>
+        </div>
+        <div id="pipelineStepper" class="pipeline-stepper">
+          <div class="pipe-step" data-step="0"><span>1</span><small>Transkrip</small></div>
+          <div class="pipe-step" data-step="1"><span>2</span><small>Media</small></div>
+          <div class="pipe-step" data-step="2"><span>3</span><small>Caption</small></div>
+          <div class="pipe-step" data-step="3"><span>4</span><small>Tracking</small></div>
+          <div class="pipe-step" data-step="4"><span>5</span><small>Render</small></div>
         </div>
         <div class="progress-rail">
           <div id="jobBar" class="progress-meter"></div>
@@ -868,6 +927,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=16"></script>
+  <script src="/app.js?v=17"></script>
 </body>
 </html>

@@ -68,6 +68,7 @@ class JobManager {
       logs: [],
       outputFile: null,
       error: null,
+      startedAt: Date.now(),
       createdAt: new Date().toISOString(),
     };
 
@@ -95,6 +96,7 @@ class JobManager {
       outputFile: null,
       outputFiles: [],
       error: null,
+      startedAt: Date.now(),
       createdAt: new Date().toISOString(),
     };
 
@@ -310,6 +312,7 @@ class JobManager {
       antiCopyrightGuard = false,
       bgmFile = null,
       bgmVolume = 0.14,
+      sfxLevel = 'off',
       videoLook = 'crisp',
       enableSmartCut = true,
       partialDownload = false,
@@ -587,6 +590,7 @@ class JobManager {
         antiCopyrightGuard: Boolean(antiCopyrightGuard),
         bgmPath,
         bgmVolume,
+        sfxLevel,
         assSubtitlePath,
         fontsDir: this.fontsDir,
         videoLook,
@@ -648,6 +652,7 @@ class JobManager {
       antiCopyrightGuard = false,
       bgmFile = null,
       bgmVolume = 0.14,
+      sfxLevel = 'off',
       videoLook = 'crisp',
       enableSmartCut = true,
       partialDownload = false,
@@ -1007,6 +1012,7 @@ class JobManager {
           antiCopyrightGuard: Boolean(antiCopyrightGuard),
           bgmPath,
           bgmVolume,
+          sfxLevel,
           assSubtitlePath,
           fontsDir: this.fontsDir,
           videoLook,

@@ -9,16 +9,17 @@ function buildPrompt(transcript, videoTitle) {
 Berdasarkan judul video dan transkrip klip berikut, buatkan:
 1. "category": tag kategori singkat (mis. "#CONTROVERSIAL", "#INSIGHT", "#MINDSET", "#STORY").
 2. "score": angka skor potensi viral 8 sampai 10.
-3. "hookTitle": judul yang tampil di video (maksimal 6-8 kata, padat, bikin penasaran, tanpa emoji).
-4. "openingHook": kalimat pembuka postingan (1 kalimat pertanyaan/pernyataan tajam pemancing komentar).
-5. "caption": deskripsi singkat 1-2 kalimat untuk caption postingan.
-6. "hashtags": array 5 hashtag relevan (diawali #).
+3. "hookTitle": 1 judul utama terbaik untuk di video (maksimal 6-8 kata, padat, bikin penasaran, tanpa emoji).
+4. "hookOptions": array berisi 4 variasi alternatif judul hook yang kuat & berbeda sudut pandang (masing-masing 5-9 kata, tanpa emoji).
+5. "openingHook": kalimat pembuka postingan (1 kalimat pertanyaan/pernyataan tajam pemancing komentar).
+6. "caption": deskripsi singkat 1-2 kalimat untuk caption postingan.
+7. "hashtags": array 5 hashtag relevan (diawali #).
 
 Judul video: ${videoTitle || '-'}
 Transkrip klip: ${snippet || '(tidak ada transkrip, gunakan judul video)'}
 
 Balas HANYA dalam format JSON valid tanpa markdown:
-{"category":"#CONTROVERSIAL","score":9,"hookTitle":"...","openingHook":"...","caption":"...","hashtags":["#..."]}`;
+{"category":"#CONTROVERSIAL","score":9,"hookTitle":"...","hookOptions":["...","...","...","..."],"openingHook":"...","caption":"...","hashtags":["#..."]}`;
 }
 
 function parseJsonLoose(text) {
@@ -32,10 +33,16 @@ function parseJsonLoose(text) {
     throw new Error('AI tidak mengembalikan format JSON yang valid.');
   }
   const parsed = JSON.parse(cleaned.slice(start, end + 1));
+  const rawOptions = Array.isArray(parsed.hookOptions)
+    ? parsed.hookOptions.map((h) => String(h).trim().slice(0, 72)).filter(Boolean)
+    : [];
+  const mainTitle = String(parsed.hookTitle || rawOptions[0] || '').trim().slice(0, 68);
+  const hookOptions = [...new Set([mainTitle, ...rawOptions].filter(Boolean))].slice(0, 4);
   return {
     category: String(parsed.category || '#HIGHLIGHT').trim(),
     score: Math.max(7, Math.min(10, Number(parsed.score) || 9)),
-    hookTitle: String(parsed.hookTitle || '').trim().slice(0, 68),
+    hookTitle: mainTitle,
+    hookOptions,
     openingHook: String(parsed.openingHook || '').trim(),
     caption: String(parsed.caption || '').trim(),
     hashtags: Array.isArray(parsed.hashtags)

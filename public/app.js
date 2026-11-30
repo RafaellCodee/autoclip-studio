@@ -332,6 +332,90 @@ function drawStyledTitleCard(ctx, width, height, text, styleMode, accentColor) {
       ctx.fillStyle = '#ffffff';
       ctx.fillText(line, width / 2, y, maxW - width * 0.08);
     });
+  } else if (styleMode === 'black-white') {
+    // Hitam di Putih (Viral high-contrast white strip with bold black ink)
+    const headFont = Math.round(width * 0.048);
+    ctx.font = `900 ${headFont}px ${baseFont}`;
+    const lines = wrapCanvasText(ctx, text.toUpperCase(), maxW - width * 0.08, 2);
+    const boxH = lines.length * (headFont * 1.24) + height * 0.026;
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 12;
+    drawRoundedRect(ctx, padX, topY, maxW, boxH, 6);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#111111';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, idx) => {
+      const y = topY + boxH / 2 - ((lines.length - 1) * headFont * 0.6) + idx * (headFont * 1.2);
+      ctx.fillStyle = '#111111';
+      ctx.fillText(line, width / 2, y, maxW - width * 0.08);
+    });
+  } else if (styleMode === 'yellow-hi') {
+    // Kuning Stabilo highlighter block behind each headline line
+    const headFont = Math.round(width * 0.048);
+    ctx.font = `900 ${headFont}px ${baseFont}`;
+    const lines = wrapCanvasText(ctx, text.toUpperCase(), maxW - width * 0.06, 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, idx) => {
+      const tw = Math.min(maxW, ctx.measureText(line).width + width * 0.08);
+      const lh = headFont * 1.32;
+      const ly = topY + idx * (lh + 8);
+      ctx.fillStyle = '#ffe600';
+      drawRoundedRect(ctx, (width - tw) / 2, ly, tw, lh, 5);
+      ctx.fill();
+      ctx.fillStyle = '#111111';
+      ctx.fillText(line, width / 2, ly + lh / 2 + 1, maxW - width * 0.06);
+    });
+  } else if (styleMode === 'news-bar') {
+    // Breaking News Red Tag + Bold White Headline on Dark Strip
+    const badgeFont = Math.round(width * 0.028);
+    ctx.font = `900 ${badgeFont}px ${baseFont}`;
+    const bw = ctx.measureText('BREAKING').width + width * 0.06;
+    const bh = Math.round(height * 0.028);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(padX, topY, bw, bh);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BREAKING', padX + bw / 2, topY + bh / 2 + 1);
+
+    const headFont = Math.round(width * 0.045);
+    ctx.font = `800 ${headFont}px ${baseFont}`;
+    const lines = wrapCanvasText(ctx, text.toUpperCase(), maxW - width * 0.06, 2);
+    const boxH = lines.length * (headFont * 1.24) + height * 0.024;
+    ctx.fillStyle = 'rgba(12, 12, 14, 0.9)';
+    ctx.fillRect(padX, topY + bh, maxW, boxH);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(padX, topY + bh, 6, boxH);
+
+    ctx.textAlign = 'left';
+    lines.forEach((line, idx) => {
+      const y = topY + bh + boxH / 2 - ((lines.length - 1) * headFont * 0.6) + idx * (headFont * 1.2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(line, padX + width * 0.04, y, maxW - width * 0.08);
+    });
+  } else if (styleMode === 'neon-glow') {
+    const headFont = Math.round(width * 0.052);
+    ctx.font = `900 ${headFont}px ${baseFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = wrapCanvasText(ctx, text.toUpperCase(), maxW, 2);
+    lines.forEach((line, idx) => {
+      const y = topY + headFont * 0.75 + idx * (headFont * 1.2);
+      ctx.shadowColor = accentColor;
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = Math.max(4, width * 0.008);
+      ctx.strokeStyle = '#090b0a';
+      ctx.strokeText(line, width / 2, y, maxW);
+      ctx.fillStyle = idx === 0 ? '#ffffff' : accentColor;
+      ctx.fillText(line, width / 2, y, maxW);
+    });
   } else {
     // Classic Accent Pill
     const label = text.toUpperCase();
@@ -1116,7 +1200,9 @@ function drawOverlayLayers(
 
 function getCanvasTargetHeight(baseWidth = 540) {
   if (state.aspectRatio === '1:1') return baseWidth;
+  if (state.aspectRatio === '4:5') return Math.round((baseWidth * 5) / 4);
   if (state.aspectRatio === '2:3') return Math.round((baseWidth * 3) / 2);
+  if (state.aspectRatio === '16:9') return Math.round((baseWidth * 9) / 16);
   return Math.round((baseWidth * 16) / 9);
 }
 
@@ -1810,6 +1896,29 @@ async function handleGenerateAiHook() {
       el('bannerText').value = data.hookTitle;
       renderPreviewCanvas();
     }
+    const hookList = el('aiHookOptionsList');
+    if (hookList) {
+      hookList.innerHTML = '';
+      const opts = Array.isArray(data.hookOptions) && data.hookOptions.length > 0
+        ? data.hookOptions
+        : data.hookTitle
+          ? [data.hookTitle]
+          : [];
+      opts.forEach((hText, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ai-hook-opt' + (i === 0 ? ' active' : '');
+        b.textContent = `${i + 1}. ${hText}`;
+        b.addEventListener('click', () => {
+          hookList.querySelectorAll('.ai-hook-opt').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          el('bannerText').value = hText;
+          renderPreviewCanvas();
+          showToast('Judul hook dipilih & diterapkan ke preview.');
+        });
+        hookList.appendChild(b);
+      });
+    }
     el('aiOpeningHookOut').value = data.openingHook || data.hookTitle || '';
     const hashtags = (data.hashtags || []).join(' ');
     el('aiCaptionOut').value = `${data.caption || ''}\n\n${hashtags}`.trim();
@@ -1876,6 +1985,7 @@ function buildCommonPayload() {
     antiCopyrightGuard: el('enableAntiCopyright') ? el('enableAntiCopyright').checked : false,
     bgmFile: el('bgmSelect').value || null,
     bgmVolume: (Number(el('bgmVolume').value) || 14) / 100,
+    sfxLevel: el('sfxLevel') ? el('sfxLevel').value : 'off',
     enableProgressBar: el('enableProgressBar').checked,
     progressBarColor: el('bannerColor').value || '#c8ff00',
     enableAudioNorm: el('enableAudioNorm').checked,
@@ -1972,6 +2082,37 @@ async function handleBatchRender() {
   }
 }
 
+function updatePipelineStepper(job) {
+  const stepper = el('pipelineStepper');
+  if (!stepper) return;
+  const pct = Number(job.progress) || 0;
+  const isDone = job.status === 'done';
+  const thresholds = [12, 40, 54, 72, 100];
+  let activeIdx = thresholds.findIndex((t) => pct < t);
+  if (isDone) activeIdx = 5;
+  if (activeIdx === -1) activeIdx = 4;
+
+  stepper.querySelectorAll('.pipe-step').forEach((node, idx) => {
+    node.classList.toggle('done', isDone || idx < activeIdx);
+    node.classList.toggle('active', !isDone && idx === activeIdx);
+  });
+
+  const etaEl = el('jobEta');
+  if (etaEl) {
+    if (isDone) {
+      etaEl.textContent = 'Selesai ✓';
+    } else if (job.status === 'error') {
+      etaEl.textContent = '';
+    } else if (job.startedAt && pct >= 8 && pct < 99) {
+      const elapsedSec = (Date.now() - Number(job.startedAt)) / 1000;
+      const estRemain = Math.max(1, Math.round((elapsedSec / pct) * (100 - pct)));
+      etaEl.textContent = `Sisa ~${estRemain} dtk`;
+    } else {
+      etaEl.textContent = 'Menghitung...';
+    }
+  }
+}
+
 function watchJob(jobId) {
   if (state.activeStream) state.activeStream.close();
   state.activeJobId = jobId;
@@ -1990,6 +2131,7 @@ function watchJob(jobId) {
     el('jobBar').style.width = `${job.progress || 0}%`;
     el('jobLogs').textContent = (job.logs || []).join('\n');
     el('jobLogs').scrollTop = el('jobLogs').scrollHeight;
+    updatePipelineStepper(job);
 
     const finishedCount = Array.isArray(job.outputFiles) ? job.outputFiles.length : 0;
     if (finishedCount > state.lastOutputCount) {
@@ -2608,7 +2750,359 @@ if (savedWmLogo) {
   img.src = savedWmLogo;
 }
 
+// === 11. Niche 1-Click Templates, Caption Preset Gallery, Hook Style Gallery & Auto SFX ===
+const NICHE_TEMPLATES = [
+  {
+    id: 'podcast-malam',
+    niche: 'podcast',
+    name: 'Podcast Malam',
+    desc: '9:16 • Face Track • Warm • Hijau Stabilo',
+    aspect: '9:16',
+    cropMode: 'face-track',
+    videoLook: 'warm',
+    titleStyle: 'acid-tag',
+    font: 'Montserrat ExtraBold',
+    hlMode: 'serif-italic',
+    primary: '#ffffff',
+    highlight: '#c8ff00',
+    border: 'outline',
+    textCase: 'lower',
+    sfx: 'low',
+  },
+  {
+    id: 'ngobrol-berdua',
+    niche: 'podcast',
+    name: 'Ngobrol Berdua',
+    desc: '9:16 • Split 2 Orang • Kuning Viral',
+    aspect: '9:16',
+    cropMode: 'split-screen',
+    videoLook: 'crisp',
+    titleStyle: 'pill',
+    font: 'Poppins ExtraBold',
+    hlMode: 'sans-bold',
+    primary: '#ffffff',
+    highlight: '#ffe600',
+    border: 'outline',
+    textCase: 'upper',
+    sfx: 'low',
+  },
+  {
+    id: 'motivasi-tegas',
+    niche: 'motivasi',
+    name: 'Motivasi Tegas',
+    desc: '9:16 • Anton Impact • Kuning Stabilo • SFX',
+    aspect: '9:16',
+    cropMode: 'face-track',
+    videoLook: 'vivid',
+    titleStyle: 'yellow-hi',
+    font: 'Anton',
+    hlMode: 'anton',
+    primary: '#ffffff',
+    highlight: '#ffe600',
+    border: 'outline',
+    textCase: 'upper',
+    sfx: 'medium',
+  },
+  {
+    id: 'angka-duit',
+    niche: 'motivasi',
+    name: 'Angka & Duit',
+    desc: '9:16 • Hitam di Putih • Cinema • Hijau Neon',
+    aspect: '9:16',
+    cropMode: 'face-track',
+    videoLook: 'cinema',
+    titleStyle: 'black-white',
+    font: 'Plus Jakarta Sans',
+    hlMode: 'sans-bold',
+    primary: '#ffffff',
+    highlight: '#39ff14',
+    border: 'box',
+    textCase: 'title',
+    sfx: 'medium',
+  },
+  {
+    id: 'gaming-pro',
+    niche: 'gaming',
+    name: 'Gaming Pro 4:3',
+    desc: '2:3 • Gameplay + Facecam • Bangers Glow',
+    aspect: '2:3',
+    cropMode: 'gaming-split',
+    videoLook: 'vivid',
+    titleStyle: 'neon-glow',
+    font: 'Bangers',
+    hlMode: 'bangers',
+    primary: '#ffffff',
+    highlight: '#00e5ff',
+    border: 'glow',
+    textCase: 'upper',
+    sfx: 'high',
+  },
+  {
+    id: 'berita-viral',
+    niche: 'berita',
+    name: 'Berita Viral',
+    desc: '9:16 • Bar Putih Viral • Oswald Breaking',
+    aspect: '9:16',
+    cropMode: 'white-bar',
+    videoLook: 'crisp',
+    titleStyle: 'news-bar',
+    font: 'Oswald',
+    hlMode: 'sans-bold',
+    primary: '#ffffff',
+    highlight: '#ff4d6d',
+    border: 'box',
+    textCase: 'upper',
+    sfx: 'low',
+  },
+  {
+    id: 'kajian-tenang',
+    niche: 'kajian',
+    name: 'Kajian Tenang',
+    desc: '9:16 • Utuh + Blur • Playfair Plain White',
+    aspect: '9:16',
+    cropMode: 'blur-bg',
+    videoLook: 'warm',
+    titleStyle: 'editorial',
+    font: 'Playfair Display',
+    hlMode: 'serif-italic',
+    primary: '#ffffff',
+    highlight: '#ffe600',
+    border: 'plain',
+    textCase: 'title',
+    sfx: 'off',
+  },
+  {
+    id: 'promo-jualan',
+    niche: 'jualan',
+    name: 'Promo Jualan',
+    desc: '4:5 Feed • Subtract Kontras • SFX Banyak',
+    aspect: '4:5',
+    cropMode: 'face-track',
+    videoLook: 'vivid',
+    titleStyle: 'yellow-hi',
+    font: 'Poppins ExtraBold',
+    hlMode: 'sans-bold',
+    primary: '#ffffff',
+    highlight: '#ffe600',
+    border: 'subtract',
+    textCase: 'upper',
+    sfx: 'high',
+  },
+  {
+    id: 'clipper-anticr',
+    niche: 'podcast',
+    name: 'Clipper Anti-CR',
+    desc: '9:16 • Auto 1/2/3+ • Bounce 👽 • Guard',
+    aspect: '9:16',
+    cropMode: 'auto-split',
+    videoLook: 'crisp',
+    titleStyle: 'acid-tag',
+    font: 'Montserrat ExtraBold',
+    hlMode: 'serif-italic',
+    primary: '#ffffff',
+    highlight: '#c8ff00',
+    border: 'outline',
+    textCase: 'lower',
+    sfx: 'medium',
+    sticker: '👽',
+    wmMotion: 'bounce',
+    antiCopyright: true,
+  },
+];
+
+const CAPTION_PRESETS = [
+  { id: 'pop-kuning', name: 'Pop Kuning', demo: 'POP KUNING', font: 'Montserrat ExtraBold', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#ffe600', border: 'outline', textCase: 'upper', demoBg: 'transparent', demoColor: '#ffe600' },
+  { id: 'hijau-tebal', name: 'Hijau Stabilo', demo: 'hijau viral', font: 'Montserrat ExtraBold', hlMode: 'serif-italic', primary: '#ffffff', highlight: '#c8ff00', border: 'outline', textCase: 'lower', demoBg: 'transparent', demoColor: '#c8ff00' },
+  { id: 'merah-nendang', name: 'Merah Nendang', demo: 'MERAH TEGAS', font: 'Anton', hlMode: 'anton', primary: '#ffffff', highlight: '#ff4d6d', border: 'outline', textCase: 'upper', demoBg: 'transparent', demoColor: '#ff4d6d' },
+  { id: 'neon-biru', name: 'Neon Biru', demo: 'NEON CYAN', font: 'Space Grotesk', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#00e5ff', border: 'glow', textCase: 'upper', demoBg: 'transparent', demoColor: '#00e5ff' },
+  { id: 'kotak-hitam', name: 'Kotak Hitam', demo: 'Kotak Gelap', font: 'Plus Jakarta Sans', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#c8ff00', border: 'box', textCase: 'title', demoBg: '#000000', demoColor: '#c8ff00' },
+  { id: 'plain-putih', name: 'Plain Putih', demo: 'Plain Bersih', font: 'Poppins ExtraBold', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#ffffff', border: 'plain', textCase: 'title', demoBg: 'transparent', demoColor: '#ffffff' },
+  { id: 'serif-elegan', name: 'Serif Elegan', demo: 'Serif Estetik', font: 'Playfair Display', hlMode: 'serif-italic', primary: '#ffffff', highlight: '#ffe600', border: 'plain', textCase: 'title', demoBg: 'transparent', demoColor: '#ffe600' },
+  { id: 'komik-seru', name: 'Komik Seru', demo: 'KOMIK POP!', font: 'Bangers', hlMode: 'bangers', primary: '#ffffff', highlight: '#39ff14', border: 'outline', textCase: 'upper', demoBg: 'transparent', demoColor: '#39ff14' },
+  { id: 'subtract-viral', name: 'Subtract Viral', demo: 'SUBTRACT', font: 'Oswald', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#c8ff00', border: 'subtract', textCase: 'upper', demoBg: '#c8ff00', demoColor: '#111111' },
+  { id: 'promo-merah', name: 'Promo Jualan', demo: 'HARGA SPESIAL', font: 'Bebas Neue', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#ffe600', border: 'subtract', textCase: 'upper', demoBg: '#ffe600', demoColor: '#111111' },
+  { id: 'glow-pink', name: 'Glow Pink', demo: 'GLOW PINK', font: 'Poppins ExtraBold', hlMode: 'serif-italic', primary: '#ffffff', highlight: '#ff6b9d', border: 'glow', textCase: 'lower', demoBg: 'transparent', demoColor: '#ff6b9d' },
+  { id: 'impact-putih', name: 'Impact Tegas', demo: 'TEGAS PADAT', font: 'Anton', hlMode: 'sans-bold', primary: '#ffffff', highlight: '#00e5ff', border: 'box', textCase: 'upper', demoBg: '#000000', demoColor: '#00e5ff' },
+];
+
+const HOOK_STYLE_CARDS = [
+  { id: 'acid-tag', name: 'Label Hijau', bg: '#c8ff00', color: '#111111' },
+  { id: 'black-white', name: 'Hitam di Putih', bg: '#ffffff', color: '#111111' },
+  { id: 'yellow-hi', name: 'Kuning Stabilo', bg: '#ffe600', color: '#111111' },
+  { id: 'news-bar', name: 'Judul Berita', bg: '#ef4444', color: '#ffffff' },
+  { id: 'neon-glow', name: 'Neon Glow', bg: '#111111', color: '#00e5ff' },
+  { id: 'pill', name: 'Kapsul Warna', bg: '#c8ff00', color: '#111111' },
+  { id: 'editorial', name: 'Miring Estetik', bg: '#1f2937', color: '#ffe600' },
+  { id: 'boxed', name: 'Kotak Gelap', bg: '#111111', color: '#ffffff' },
+  { id: 'minimal', name: 'Minimalis', bg: '#222222', color: '#e5e7eb' },
+];
+
+function applySfxLevelUI(level) {
+  if (!el('sfxLevel')) return;
+  el('sfxLevel').value = level;
+  document.querySelectorAll('#sfxLevelSwitcher .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.sfx === level);
+  });
+}
+
+function applyCaptionPreset(preset) {
+  if (!preset) return;
+  el('subFontName').value = preset.font;
+  el('subHighlightFontMode').value = preset.hlMode;
+  el('subPrimaryColor').value = preset.primary;
+  el('subHighlightColor').value = preset.highlight;
+  el('subBorderMode').value = preset.border;
+  el('subTextCase').value = preset.textCase;
+  document.querySelectorAll('#caseSwitcher .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.case === preset.textCase);
+  });
+  document.querySelectorAll('#captionPresetGallery .cap-preset-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.preset === preset.id);
+  });
+  updateFontLivePreview();
+  renderPreviewCanvas();
+}
+
+function applyNicheTemplate(tpl) {
+  if (!tpl) return;
+  setAspectRatioUI(tpl.aspect);
+  el('cropMode').value = tpl.cropMode;
+  document.querySelectorAll('#layoutCards .layout-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.mode === tpl.cropMode);
+  });
+  el('manualOffsetWrap').classList.toggle('hidden', tpl.cropMode !== 'manual');
+  el('gamingSplitWrap').classList.toggle('hidden', tpl.cropMode !== 'gaming-split');
+  el('videoLook').value = tpl.videoLook;
+  el('titleCardStyle').value = tpl.titleStyle;
+  el('bannerColor').value = tpl.highlight;
+  applyCaptionPreset({
+    id: '',
+    font: tpl.font,
+    hlMode: tpl.hlMode,
+    primary: tpl.primary,
+    highlight: tpl.highlight,
+    border: tpl.border,
+    textCase: tpl.textCase,
+  });
+  applySfxLevelUI(tpl.sfx || 'off');
+
+  if (tpl.sticker !== undefined && el('wmSticker')) {
+    el('wmSticker').value = tpl.sticker;
+    document.querySelectorAll('#wmStickerPicker .sticker-btn').forEach((b) => {
+      b.classList.toggle('active', (b.dataset.sticker || '') === tpl.sticker);
+    });
+  }
+  if (tpl.wmMotion && el('wmMotion')) {
+    el('wmMotion').value = tpl.wmMotion;
+  }
+  if (typeof tpl.antiCopyright === 'boolean' && el('enableAntiCopyright')) {
+    el('enableAntiCopyright').checked = tpl.antiCopyright;
+  }
+
+  document.querySelectorAll('#hookStyleGallery .hook-style-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.hstyle === tpl.titleStyle);
+  });
+  document.querySelectorAll('#nicheTemplateGrid .tpl-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.tpl === tpl.id);
+  });
+  updateMonitorLabel();
+  renderPreviewCanvas();
+  showToast(`Template "${tpl.name}" diterapkan!`);
+}
+
+function renderNicheTemplates(filterNiche = 'all') {
+  const grid = el('nicheTemplateGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  NICHE_TEMPLATES.filter((t) => filterNiche === 'all' || t.niche === filterNiche).forEach((tpl) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tpl-card';
+    btn.dataset.tpl = tpl.id;
+    btn.innerHTML = `
+      <div class="tpl-top">
+        <strong>${tpl.name}</strong>
+        <span class="tpl-badge">${tpl.niche}</span>
+      </div>
+      <small>${tpl.desc}</small>
+    `;
+    btn.addEventListener('click', () => applyNicheTemplate(tpl));
+    grid.appendChild(btn);
+  });
+}
+
+function renderCaptionPresetGallery() {
+  const grid = el('captionPresetGallery');
+  if (!grid) return;
+  grid.innerHTML = '';
+  CAPTION_PRESETS.forEach((preset) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cap-preset-card';
+    btn.dataset.preset = preset.id;
+    btn.innerHTML = `
+      <span class="cp-demo" style="font-family:'${preset.font}',sans-serif;background:${preset.demoBg};color:${preset.demoColor};">${preset.demo}</span>
+      <small>${preset.name}</small>
+    `;
+    btn.addEventListener('click', () => {
+      applyCaptionPreset(preset);
+      showToast(`Gaya caption "${preset.name}" aktif.`);
+    });
+    grid.appendChild(btn);
+  });
+}
+
+function renderHookStyleGallery() {
+  const grid = el('hookStyleGallery');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const current = el('titleCardStyle') ? el('titleCardStyle').value : 'acid-tag';
+  HOOK_STYLE_CARDS.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hook-style-card' + (item.id === current ? ' active' : '');
+    btn.dataset.hstyle = item.id;
+    btn.innerHTML = `
+      <span class="hs-chip" style="background:${item.bg};color:${item.color};">JUDUL HOOK</span>
+      <small>${item.name}</small>
+    `;
+    btn.addEventListener('click', () => {
+      el('titleCardStyle').value = item.id;
+      grid.querySelectorAll('.hook-style-card').forEach((c) => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderPreviewCanvas();
+    });
+    grid.appendChild(btn);
+  });
+}
+
+document.querySelectorAll('#nicheFilterBar .preset-pill').forEach((pill) => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('#nicheFilterBar .preset-pill').forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    renderNicheTemplates(pill.dataset.niche || 'all');
+  });
+});
+
+document.querySelectorAll('#sfxLevelSwitcher .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applySfxLevelUI(btn.dataset.sfx || 'off');
+  });
+});
+
+if (el('titleCardStyle')) {
+  el('titleCardStyle').addEventListener('change', () => {
+    const val = el('titleCardStyle').value;
+    document.querySelectorAll('#hookStyleGallery .hook-style-card').forEach((c) => {
+      c.classList.toggle('active', c.dataset.hstyle === val);
+    });
+  });
+}
+
 // Init
+renderNicheTemplates('all');
+renderCaptionPresetGallery();
+renderHookStyleGallery();
 loadStorage();
 loadBgmList();
 loadOutputs();

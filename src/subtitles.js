@@ -508,8 +508,10 @@ function generateAssSubtitle({
 
   const isSquare = style.aspectRatio === '1:1';
   const isTwoThree = style.aspectRatio === '2:3';
-  const playResX = 1080;
-  const playResY = isSquare ? 1080 : isTwoThree ? 1620 : 1920;
+  const isFourFive = style.aspectRatio === '4:5';
+  const isWide = style.aspectRatio === '16:9';
+  const playResX = isWide ? 1920 : 1080;
+  const playResY = isSquare ? 1080 : isFourFive ? 1350 : isTwoThree ? 1620 : isWide ? 1080 : 1920;
 
   const fontSize = Math.max(36, Math.min(92, Number(style.fontSize) || 58));
   const primaryHex = style.primaryColor || '#FFFFFF';

@@ -73,7 +73,7 @@ function renderVerticalClip({
   srcWidth,
   srcHeight,
   cropMode = 'center', // 'face-track' | 'auto-split' | 'split-screen' | 'group-stage' | 'gaming-split' | 'white-bar' | 'blur-bg' | 'center' | 'manual'
-  aspectRatio = '9:16', // '9:16' | '2:3' | '1:1'
+  aspectRatio = '9:16', // '9:16' | '4:5' | '2:3' | '1:1' | '16:9'
   gamingConfig = null, // { camCorner: 'br'|'bl'|'tr'|'tl'|'custom'|'none', camX: 75, camY: 72, camSize: 28 }
   manualOffsetPct = 50,
   faceTrackExpr = null,
@@ -87,6 +87,7 @@ function renderVerticalClip({
   antiCopyrightGuard = false,
   bgmPath = null,
   bgmVolume = 0.14,
+  sfxLevel = 'off', // 'off' | 'low' | 'medium' | 'high'
   assSubtitlePath = null,
   fontsDir = null,
   videoLook = 'crisp',
@@ -97,33 +98,34 @@ function renderVerticalClip({
   onProgress,
 }) {
   return new Promise((resolve, reject) => {
-    // Gameplay mode always uses 2:3 (720x1080 or 1080x1620) instead of 9:16 unless explicitly 1:1
+    // Gameplay mode defaults to 2:3 unless user chose another aspect ratio explicitly
     const effectiveAspect =
       cropMode === 'gaming-split' && aspectRatio === '9:16' ? '2:3' : aspectRatio;
     const isSquare = effectiveAspect === '1:1';
     const isTwoThree = effectiveAspect === '2:3';
-    const outW = quality === 'fast' ? 720 : 1080;
-    const outH = isSquare
-      ? outW
-      : isTwoThree
-        ? Math.round((outW * 3) / 2)
-        : quality === 'fast'
-          ? 1280
-          : 1920;
+    const isFourFive = effectiveAspect === '4:5';
+    const isWide = effectiveAspect === '16:9';
+    const outW = isWide ? (quality === 'fast' ? 1280 : 1920) : quality === 'fast' ? 720 : 1080;
+    const outH = isWide
+      ? quality === 'fast'
+        ? 720
+        : 1080
+      : isSquare
+        ? outW
+        : isFourFive
+          ? Math.round((outW * 5) / 4)
+          : isTwoThree
+            ? Math.round((outW * 3) / 2)
+            : quality === 'fast'
+              ? 1280
+              : 1920;
 
-    let cropW = isSquare
-      ? srcHeight
-      : isTwoThree
-        ? Math.round((srcHeight * 2) / 3)
-        : Math.round((srcHeight * 9) / 16);
+    const targetRatio = outW / outH;
+    let cropW = Math.round(srcHeight * targetRatio);
     let cropH = srcHeight;
     if (cropW > srcWidth) {
       cropW = srcWidth;
-      cropH = isSquare
-        ? srcWidth
-        : isTwoThree
-          ? Math.round((srcWidth * 3) / 2)
-          : Math.round((srcWidth * 16) / 9);
+      cropH = Math.round(srcWidth / targetRatio);
     }
     cropW = Math.max(2, cropW - (cropW % 2));
     cropH = Math.max(2, cropH - (cropH % 2));
@@ -477,17 +479,44 @@ function renderVerticalClip({
       current = '[vsub]';
     }
 
-    // 6. Studio Audio Pipeline (Voice Clarity EQ + Compressor + Loudnorm + BGM Auto-Ducking)
+    // 6. Studio Audio Pipeline (Voice Clarity EQ + Compressor + Loudnorm + BGM + Procedural Auto SFX)
     const voiceChain = enableAudioNorm
       ? 'highpass=f=75,acompressor=threshold=-18dB:ratio=2.5:attack=15:release=180,dynaudnorm=f=150:g=15:p=0.92'
       : 'anull';
 
+    const sfxPresets = {
+      low: { interval: 9.0, vol: 0.16 },
+      medium: { interval: 5.0, vol: 0.21 },
+      high: { interval: 3.0, vol: 0.25 },
+    };
+    const activeSfx = sfxPresets[sfxLevel] || null;
+
     let audioMap = '0:a?';
-    if (bgmIdx !== null) {
-      const vol = Math.max(0.02, Math.min(0.6, Number(bgmVolume) || 0.14)).toFixed(2);
+    const needsAudioMix = bgmIdx !== null || Boolean(activeSfx);
+    if (needsAudioMix) {
       filters.push(`[0:a]${voiceChain}[avoice]`);
-      filters.push(`[${bgmIdx}:a]volume=${vol}[abgm]`);
-      filters.push(`[avoice][abgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]`);
+      const mixInputs = ['[avoice]'];
+
+      if (bgmIdx !== null) {
+        const vol = Math.max(0.02, Math.min(0.6, Number(bgmVolume) || 0.14)).toFixed(2);
+        filters.push(`[${bgmIdx}:a]volume=${vol}[abgm]`);
+        mixInputs.push('[abgm]');
+      }
+
+      if (activeSfx && durationSec > 0.5) {
+        const iv = activeSfx.interval.toFixed(1);
+        const sfxVol = activeSfx.vol.toFixed(2);
+        const durStr = Number(durationSec).toFixed(2);
+        // Synthesizes a clean rising viral pop/bloop accent at hook start (t=0) and every `iv` seconds
+        filters.push(
+          `aevalsrc='if(lt(mod(t\\,${iv})\\,0.16)\\,0.65*sin(2*PI*(580+300*mod(t\\,${iv})/0.16)*mod(t\\,${iv}))*exp(-24*mod(t\\,${iv}))\\,0)':d=${durStr}:s=44100:c=stereo,volume=${sfxVol}[asfx]`
+        );
+        mixInputs.push('[asfx]');
+      }
+
+      filters.push(
+        `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=2:normalize=0[aout]`
+      );
       audioMap = '[aout]';
     }
 
@@ -508,7 +537,7 @@ function renderVerticalClip({
       'yuv420p'
     );
 
-    if (enableAudioNorm && bgmIdx === null) {
+    if (enableAudioNorm && !needsAudioMix) {
       args.push('-af', voiceChain);
     }
 
