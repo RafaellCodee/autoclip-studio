@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AutoClip — Studio Editor Video Otomatis</title>
-  <link rel="stylesheet" href="/styles.css?v=12">
+  <link rel="stylesheet" href="/styles.css?v=13">
 </head>
 <body>
   <!-- TOP HEADER BAR -->
@@ -701,6 +701,7 @@
                       <option value="top-right">Atas Kanan</option>
                       <option value="top-center">Atas Tengah</option>
                       <option value="bottom-right">Bawah Kanan</option>
+                      <option value="custom">Bebas (Geser di Preview)</option>
                     </select>
                     <button type="button" id="clearWmLogoBtn" class="btn-inline hidden" style="margin-top:6px;">Hapus Logo</button>
                   </div>
@@ -890,6 +891,18 @@
           <canvas id="previewCanvas" width="540" height="960"></canvas>
         </div>
 
+        <!-- MINI TOOLBAR EDITOR KANVAS (DRAG & DROP DIRECT MANIPULATION) -->
+        <div class="canvas-editor-bar" id="canvasEditorBar">
+          <div class="ceb-left">
+            <span id="selectedLayerTag" class="ceb-pill mono">DRAG: KETUK ELEMEN</span>
+          </div>
+          <div class="ceb-actions">
+            <button type="button" id="layerScaleDownBtn" class="ceb-btn" title="Perkecil elemen terpilih">A−</button>
+            <button type="button" id="layerScaleUpBtn" class="ceb-btn" title="Perbesar elemen terpilih">A+</button>
+            <button type="button" id="resetCanvasPosBtn" class="ceb-btn ceb-reset" title="Reset posisi elemen">Reset</button>
+          </div>
+        </div>
+
         <!-- TOMBOL EKSEKUSI UTAMA (SELALU AKTIF DI SEMUA TAB) -->
         <div class="master-bar">
           <button type="button" id="renderBtn" class="btn btn-primary-action">
@@ -927,6 +940,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=17"></script>
+  <script src="/app.js?v=18"></script>
 </body>
 </html>

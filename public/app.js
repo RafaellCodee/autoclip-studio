@@ -18,6 +18,18 @@ const state = {
   lastOutputCount: 0,
   gallerySupported: false,
   isDraggingTimeline: false,
+  editorPos: {
+    titleX: 0.5,
+    titleY: 0.075,
+    titleScale: 1.0,
+    wmX: 0.5,
+    wmY: 0.88,
+  },
+  selectedLayer: null,
+  draggingLayer: null,
+  dragOffset: { dx: 0, dy: 0 },
+  snapCenterX: false,
+  hitBoxes: { title: null, subtitle: null, watermark: null },
 };
 
 const el = (id) => document.getElementById(id);
@@ -253,13 +265,37 @@ function drawWhiteBarHeader(ctx, width, height, text) {
   ctx.restore();
 }
 
-function drawStyledTitleCard(ctx, width, height, text, styleMode, accentColor) {
+function drawStyledTitleCard(
+  ctx,
+  width,
+  height,
+  text,
+  styleMode,
+  accentColor,
+  { recordHitBox = false } = {}
+) {
   const padX = width * 0.07;
   const maxW = width - padX * 2;
-  const topY = height * 0.075;
+  const topY = height * (state.editorPos.titleY ?? 0.075);
+  const offsetX = ((state.editorPos.titleX ?? 0.5) - 0.5) * width;
+  const tScale = Math.max(0.65, Math.min(1.55, Number(state.editorPos.titleScale) || 1.0));
   const baseFont = getSelectedBaseFontCss();
 
+  if (recordHitBox) {
+    const estW = Math.min(width * 0.92, maxW * tScale);
+    const estH = Math.round(height * 0.13 * tScale);
+    state.hitBoxes.title = {
+      x: width / 2 + offsetX - estW / 2,
+      y: topY - 6,
+      w: estW,
+      h: estH,
+    };
+  }
+
   ctx.save();
+  ctx.translate(width / 2 + offsetX, topY);
+  ctx.scale(tScale, tScale);
+  ctx.translate(-width / 2, -topY);
   if (styleMode === 'acid-tag') {
     // SOCL Visuals signature: small acid-lime tag pill + clean bold white 2-line headline
     const cat = (el('aiScoreBadge') ? el('aiScoreBadge').textContent : '#HIGHLIGHT').split('★')[0].trim();
@@ -441,7 +477,12 @@ function drawStyledTitleCard(ctx, width, height, text, styleMode, accentColor) {
   ctx.restore();
 }
 
-function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadge = false } = {}) {
+function drawWatermarkLayer(
+  ctx,
+  width,
+  height,
+  { forceDraw = false, previewBadge = false, recordHitBox = false } = {}
+) {
   if (!el('enableWatermark').checked) return;
 
   const motion = el('wmMotion') ? el('wmMotion').value : 'static';
@@ -462,7 +503,11 @@ function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadg
   let anchorY = height * 0.90;
   let align = 'center';
 
-  if (pos === 'top-left') {
+  if (pos === 'custom') {
+    anchorX = width * (state.editorPos.wmX ?? 0.5);
+    anchorY = height * (state.editorPos.wmY ?? 0.88);
+    align = 'center';
+  } else if (pos === 'top-left') {
     anchorX = width * 0.07;
     anchorY = height * 0.06;
     align = 'left';
@@ -490,7 +535,9 @@ function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadg
   ctx.textAlign = align;
   ctx.textBaseline = 'top';
 
+  const startY = anchorY;
   let curY = anchorY;
+  let maxBlockW = width * 0.24 * scale;
 
   if (sticker) {
     const sf = Math.round(width * 0.09 * scale);
@@ -499,6 +546,7 @@ function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadg
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = 8;
     ctx.fillText(sticker, anchorX, curY);
+    maxBlockW = Math.max(maxBlockW, sf * 1.25);
     curY += sf * 1.05;
   }
 
@@ -512,6 +560,7 @@ function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadg
 
     ctx.globalAlpha = op1;
     ctx.drawImage(img, drawX, curY, targetW, targetH);
+    maxBlockW = Math.max(maxBlockW, targetW);
     curY += targetH + 6;
   }
 
@@ -523,6 +572,7 @@ function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadg
     ctx.shadowColor = 'rgba(0,0,0,0.75)';
     ctx.shadowBlur = 6;
     ctx.fillText(line1, anchorX, curY);
+    maxBlockW = Math.max(maxBlockW, ctx.measureText(line1).width + 16);
     curY += f1 * 1.2;
   }
 
@@ -534,6 +584,20 @@ function drawWatermarkLayer(ctx, width, height, { forceDraw = false, previewBadg
     ctx.shadowColor = 'rgba(0,0,0,0.75)';
     ctx.shadowBlur = 5;
     ctx.fillText(line2, anchorX, curY);
+    maxBlockW = Math.max(maxBlockW, ctx.measureText(line2).width + 16);
+    curY += f2 * 1.25;
+  }
+
+  if (recordHitBox) {
+    let bx = anchorX - maxBlockW / 2;
+    if (align === 'left') bx = anchorX - 6;
+    if (align === 'right') bx = anchorX - maxBlockW + 6;
+    state.hitBoxes.watermark = {
+      x: bx,
+      y: startY - 6,
+      w: maxBlockW + 12,
+      h: Math.max(36, curY - startY + 12),
+    };
   }
 
   if (previewBadge && motion !== 'static') {
@@ -1056,6 +1120,7 @@ function drawOverlayLayers(
     customBannerText !== null ? String(customBannerText).trim() : el('bannerText').value.trim();
 
   if (includePreviewBg) {
+    state.hitBoxes = { title: null, subtitle: null, watermark: null };
     drawPreviewBackground(ctx, width, height);
   }
 
@@ -1082,13 +1147,16 @@ function drawOverlayLayers(
   const bannerColor = el('bannerColor').value || '#c8ff00';
   const titleStyle = el('titleCardStyle').value || 'acid-tag';
   if (!isWhiteBar && showTitle && includeHookBanner && rawBanner) {
-    drawStyledTitleCard(ctx, width, height, rawBanner, titleStyle, bannerColor);
+    drawStyledTitleCard(ctx, width, height, rawBanner, titleStyle, bannerColor, {
+      recordHitBox: includePreviewBg,
+    });
   }
 
   if (includePersistent) {
     drawWatermarkLayer(ctx, width, height, {
       forceDraw: includePreviewBg,
       previewBadge: includePreviewBg,
+      recordHitBox: includePreviewBg,
     });
   }
 
@@ -1191,10 +1259,57 @@ function drawOverlayLayers(
     ctx.fillStyle = fill2;
     ctx.fillText(sample2, startX + w1, y);
     ctx.restore();
+
+    state.hitBoxes.subtitle = {
+      x: startX - 18,
+      y: y - fontSize * 0.85,
+      w: totalW + 36,
+      h: fontSize * 1.7,
+    };
   }
 
   if (includePreviewBg && el('showSafeZones').checked) {
     drawSafeZoneGuides(ctx, width, height);
+  }
+
+  // Interactive Selection Box & Center Snap Guide (Preview ONLY, never exported!)
+  if (includePreviewBg) {
+    if (state.snapCenterX && state.draggingLayer) {
+      ctx.save();
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(width / 2, 0);
+      ctx.lineTo(width / 2, height);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const selBox = state.selectedLayer ? state.hitBoxes[state.selectedLayer] : null;
+    if (selBox) {
+      const labelMap = { title: 'JUDUL', subtitle: 'SUBTITLE', watermark: 'WATERMARK' };
+      ctx.save();
+      ctx.strokeStyle = '#c8ff00';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 4]);
+      ctx.strokeRect(selBox.x, selBox.y, selBox.w, selBox.h);
+      ctx.setLineDash([]);
+
+      const tag = labelMap[state.selectedLayer] || 'LAYER';
+      const tf = Math.max(11, Math.round(width * 0.022));
+      ctx.font = `900 ${tf}px monospace`;
+      const tw = ctx.measureText(tag).width + 12;
+      const th = tf + 8;
+      const ty = Math.max(4, selBox.y - th - 2);
+      ctx.fillStyle = '#c8ff00';
+      ctx.fillRect(selBox.x, ty, tw, th);
+      ctx.fillStyle = '#111111';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, selBox.x + 6, ty + th / 2 + 1);
+      ctx.restore();
+    }
   }
 }
 
@@ -3096,6 +3211,176 @@ if (el('titleCardStyle')) {
     document.querySelectorAll('#hookStyleGallery .hook-style-card').forEach((c) => {
       c.classList.toggle('active', c.dataset.hstyle === val);
     });
+  });
+}
+
+// === 12. Interactive Preview Canvas Drag & Drop Controller (Touch + Mouse) ===
+function updateSelectedLayerLabel() {
+  const pill = el('selectedLayerTag');
+  if (!pill) return;
+  const labels = {
+    title: 'TERPILIH: JUDUL / HOOK',
+    subtitle: 'TERPILIH: SUBTITLE',
+    watermark: 'TERPILIH: WATERMARK',
+  };
+  pill.textContent = state.selectedLayer ? labels[state.selectedLayer] : 'DRAG: KETUK ELEMEN';
+}
+
+function getCanvasPointerCoords(canvas, ev) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((ev.clientX - rect.left) / rect.width) * canvas.width,
+    y: ((ev.clientY - rect.top) / rect.height) * canvas.height,
+  };
+}
+
+function hitTestPreviewLayers(px, py) {
+  const pad = 14;
+  const order = ['subtitle', 'watermark', 'title'];
+  for (const key of order) {
+    const b = state.hitBoxes[key];
+    if (!b) continue;
+    if (px >= b.x - pad && px <= b.x + b.w + pad && py >= b.y - pad && py <= b.y + b.h + pad) {
+      return key;
+    }
+  }
+  return null;
+}
+
+const previewCanvasEl = el('previewCanvas');
+if (previewCanvasEl) {
+  previewCanvasEl.addEventListener('pointerdown', (ev) => {
+    const pt = getCanvasPointerCoords(previewCanvasEl, ev);
+    const hit = hitTestPreviewLayers(pt.x, pt.y);
+    state.selectedLayer = hit;
+    updateSelectedLayerLabel();
+
+    if (!hit) {
+      renderPreviewCanvas();
+      return;
+    }
+
+    state.draggingLayer = hit;
+    state.snapCenterX = false;
+    previewCanvasEl.classList.add('dragging');
+    try {
+      previewCanvasEl.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignore pointer capture errors
+    }
+
+    const w = previewCanvasEl.width;
+    const h = previewCanvasEl.height;
+    if (hit === 'title') {
+      state.dragOffset = {
+        dx: pt.x - w * state.editorPos.titleX,
+        dy: pt.y - h * state.editorPos.titleY,
+      };
+    } else if (hit === 'watermark') {
+      const box = state.hitBoxes.watermark;
+      const curCenterX = box ? box.x + box.w / 2 : w * state.editorPos.wmX;
+      const curTopY = box ? box.y + 6 : h * state.editorPos.wmY;
+      state.editorPos.wmX = Math.max(0.08, Math.min(0.92, curCenterX / w));
+      state.editorPos.wmY = Math.max(0.03, Math.min(0.92, curTopY / h));
+      state.dragOffset = {
+        dx: pt.x - w * state.editorPos.wmX,
+        dy: pt.y - h * state.editorPos.wmY,
+      };
+    } else if (hit === 'subtitle') {
+      const curMarginV = Number(el('subMarginV').value) || 440;
+      const curY = h - (curMarginV / 1920) * h;
+      state.dragOffset = { dx: 0, dy: pt.y - curY };
+    }
+
+    renderPreviewCanvas();
+  });
+
+  previewCanvasEl.addEventListener('pointermove', (ev) => {
+    if (!state.draggingLayer) return;
+    const pt = getCanvasPointerCoords(previewCanvasEl, ev);
+    const w = previewCanvasEl.width;
+    const h = previewCanvasEl.height;
+    state.snapCenterX = false;
+
+    if (state.draggingLayer === 'title') {
+      let nx = (pt.x - state.dragOffset.dx) / w;
+      let ny = (pt.y - state.dragOffset.dy) / h;
+      if (Math.abs(nx - 0.5) < 0.03) {
+        nx = 0.5;
+        state.snapCenterX = true;
+      }
+      state.editorPos.titleX = Math.max(0.12, Math.min(0.88, nx));
+      state.editorPos.titleY = Math.max(0.02, Math.min(0.82, ny));
+    } else if (state.draggingLayer === 'watermark') {
+      if (el('wmPosition') && el('wmPosition').value !== 'custom') {
+        el('wmPosition').value = 'custom';
+      }
+      let nx = (pt.x - state.dragOffset.dx) / w;
+      let ny = (pt.y - state.dragOffset.dy) / h;
+      if (Math.abs(nx - 0.5) < 0.03) {
+        nx = 0.5;
+        state.snapCenterX = true;
+      }
+      state.editorPos.wmX = Math.max(0.08, Math.min(0.92, nx));
+      state.editorPos.wmY = Math.max(0.03, Math.min(0.92, ny));
+    } else if (state.draggingLayer === 'subtitle') {
+      const targetY = pt.y - state.dragOffset.dy;
+      const marginV = Math.round(Math.max(180, Math.min(1500, ((h - targetY) / h) * 1920)));
+      el('subMarginV').value = marginV;
+      el('subMarginVVal').textContent = String(marginV);
+    }
+
+    renderPreviewCanvas();
+  });
+
+  const endPreviewDrag = () => {
+    if (!state.draggingLayer) return;
+    state.draggingLayer = null;
+    state.snapCenterX = false;
+    previewCanvasEl.classList.remove('dragging');
+    renderPreviewCanvas();
+  };
+  previewCanvasEl.addEventListener('pointerup', endPreviewDrag);
+  previewCanvasEl.addEventListener('pointercancel', endPreviewDrag);
+}
+
+function adjustSelectedLayerScale(deltaDir) {
+  const layer = state.selectedLayer || 'subtitle';
+  if (layer === 'subtitle') {
+    const cur = Number(el('subFontSize').value) || 60;
+    const next = Math.max(44, Math.min(82, cur + deltaDir * 4));
+    el('subFontSize').value = next;
+    el('subFontSizeVal').textContent = `${next}px`;
+  } else if (layer === 'watermark') {
+    const cur = Number(el('wmScale').value) || 100;
+    const next = Math.max(40, Math.min(180, cur + deltaDir * 10));
+    el('wmScale').value = next;
+    el('wmScaleVal').textContent = `${next}%`;
+  } else if (layer === 'title') {
+    const cur = Number(state.editorPos.titleScale) || 1.0;
+    state.editorPos.titleScale = Number(Math.max(0.65, Math.min(1.55, cur + deltaDir * 0.1)).toFixed(2));
+  }
+  renderPreviewCanvas();
+}
+
+if (el('layerScaleDownBtn')) {
+  el('layerScaleDownBtn').addEventListener('click', () => adjustSelectedLayerScale(-1));
+}
+if (el('layerScaleUpBtn')) {
+  el('layerScaleUpBtn').addEventListener('click', () => adjustSelectedLayerScale(1));
+}
+if (el('resetCanvasPosBtn')) {
+  el('resetCanvasPosBtn').addEventListener('click', () => {
+    state.editorPos = { titleX: 0.5, titleY: 0.075, titleScale: 1.0, wmX: 0.5, wmY: 0.88 };
+    state.selectedLayer = null;
+    if (el('wmPosition') && el('wmPosition').value === 'custom') {
+      el('wmPosition').value = 'bottom-center';
+    }
+    el('subMarginV').value = 440;
+    el('subMarginVVal').textContent = '440';
+    updateSelectedLayerLabel();
+    renderPreviewCanvas();
+    showToast('Posisi Judul, Subtitle & Watermark direset.');
   });
 }
 
